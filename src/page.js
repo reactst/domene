@@ -1,0 +1,553 @@
+// The web page for the tool (Gintech style). Served by both the Worker and the local server.
+import { footerHtml, FOOTER_CSS, OPERATOR } from "./legal.js";
+
+export const PAGE = `<!DOCTYPE html>
+<html lang="hr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tko stoji iza domene? | Gintech</title>
+<meta name="description" content="Besplatna provjera domene: vlasnik, OIB, hosting, e-mail, SSL, sigurnost i crne liste.">
+<style>
+  :root{--g:#5cc895;--c:#f2735f;--y:#e8c25a;--bg:#070807;--card:#0f1311;--line:#232925;--mute:#9aa29d}
+  *{box-sizing:border-box}
+  html{overflow-x:clip}
+  body{margin:0;min-height:100vh;min-height:100dvh;background:radial-gradient(900px 600px at 100% 0,#13241b,transparent 60%),var(--bg);
+    color:#fff;font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+  main{max-width:980px;margin:0 auto;padding:56px 20px 80px}
+  a{color:var(--g)}
+  .mono{font-family:ui-monospace,Consolas,monospace}
+  .top{display:flex;justify-content:space-between;align-items:center;gap:12px}
+  .lang{font:13px ui-monospace,Consolas,monospace;color:var(--mute);text-decoration:none;border:1px solid var(--line);border-radius:20px;padding:4px 12px;white-space:nowrap}
+  .lang:hover{color:var(--g);border-color:var(--g)}
+  .logo{display:block;line-height:0;flex:none}.logo img{height:40px;width:auto;display:block}
+  .eyebrow{font:500 13px ui-monospace,Consolas,monospace;letter-spacing:.22em;color:var(--g);text-transform:uppercase}
+  h1{font-size:clamp(34px,6vw,56px);line-height:1;letter-spacing:-.03em;margin:36px 0 12px;font-weight:800}
+  h1 span{color:var(--g)}
+  h2{font-size:22px;margin:40px 0 14px;letter-spacing:-.01em}
+  p.lead{color:var(--mute);margin:0 0 28px;font-size:18px}
+  form{display:flex;gap:10px}
+  input{flex:1;min-width:0;background:var(--card);border:1px solid var(--line);border-radius:12px;color:#fff;padding:16px 18px;font:16px ui-monospace,Consolas,monospace}
+  input:focus{outline:none;border-color:var(--g)}
+  button{background:var(--g);color:#06110b;border:0;border-radius:12px;padding:0 26px;font:600 15px ui-monospace,Consolas,monospace;letter-spacing:.08em;cursor:pointer}
+  button:disabled{opacity:.6;cursor:wait}
+  .err{color:var(--c);margin-top:14px}
+  .loading{margin-top:28px;color:var(--mute)}
+  .head{display:flex;gap:20px;align-items:center;margin-top:36px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px}
+  .badge{flex:none;width:96px;height:96px;border-radius:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:800}
+  .badge b{font-size:48px;line-height:1}
+  .badge small{font:12px ui-monospace,Consolas,monospace;opacity:.8}
+  .head .dom{font-size:26px;font-weight:800;word-break:break-all}
+  .head .sub{color:var(--mute)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px}
+  .tile{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+  .tile .k{font:12px ui-monospace,Consolas,monospace;letter-spacing:.14em;color:var(--mute);text-transform:uppercase}
+  .tile .v{font-size:17px;font-weight:700;margin-top:4px;word-break:break-word}
+  .f{display:flex;gap:12px;align-items:flex-start;padding:12px 16px;border-radius:12px;margin-bottom:8px;background:var(--card);border:1px solid var(--line)}
+  .f .lvl{flex:none;font:600 11px ui-monospace,Consolas,monospace;letter-spacing:.12em;padding:4px 8px;border-radius:6px;margin-top:2px;min-width:96px;text-align:center}
+  .f .area{color:var(--mute);font-size:13px}
+  .l-kriticno{background:#4a1a14;color:#ffb3a6}.l-upozorenje{background:#4a3a12;color:#ffe08a}.l-info{background:#1c2a3a;color:#a9cdf5}.l-ok{background:#143a26;color:#9ff0c4}
+  table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+  td{padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:top;font-size:15px}
+  td:first-child{color:var(--mute);width:34%;font-size:14px}
+  tr:last-child td{border-bottom:0}
+  .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .chip{background:#18201b;border:1px solid var(--line);border-radius:20px;padding:3px 10px;font-size:13px}
+  .chip.bad{border-color:#6b2c24;color:#ffb3a6}
+  .yes{color:var(--g)}.no{color:var(--c)}
+  details{margin-top:16px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 18px}
+  summary{cursor:pointer;color:var(--g);font:14px ui-monospace,Consolas,monospace}
+  pre{white-space:pre-wrap;word-break:break-all;font:12px/1.5 ui-monospace,Consolas,monospace;color:#cfd5d1}
+  .cta{margin-top:36px;border:1px solid #24533d;background:rgba(10,30,20,.5);border-radius:18px;padding:22px}
+  .cta b{font-size:20px}
+  .cta a.btn{display:inline-block;margin-top:12px;background:var(--g);color:#06110b;text-decoration:none;padding:12px 20px;border-radius:10px;font:600 14px ui-monospace,Consolas,monospace;letter-spacing:.08em}
+  #ts{margin-top:12px;max-width:100%}
+  .sm{color:var(--mute);font-size:13px;margin:4px 0 0}
+  p.sm{margin:0 0 10px;font-size:14px}
+  table.subs td.sn{color:#fff;width:42%;font:14px ui-monospace,Consolas,monospace;word-break:break-all}
+  table.subs td.sn a{color:var(--g);text-decoration:none}
+  .chip.on{border-color:#24533d;color:#9ff0c4}.chip.off{color:var(--mute)}
+  .note{color:var(--mute);font-size:13px;margin-top:24px}
+  .wait{display:flex;align-items:center;gap:10px;color:var(--mute);background:var(--card);border:1px dashed var(--line);border-radius:14px;padding:14px 16px;margin-bottom:8px}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--g);animation:pulse 1s ease-in-out infinite alternate}
+  @keyframes pulse{from{opacity:.25}to{opacity:1}}
+  td,.tile .v,.f{overflow-wrap:anywhere}
+  .mono{word-break:break-all}
+  h2{scroll-margin-top:64px}
+  /* Section jump bar: stays at the top while scrolling the report */
+  .jump{position:sticky;top:0;z-index:5;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:16px -20px 0;padding:10px 20px;
+    background:rgba(7,8,7,.92);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+  .jump::-webkit-scrollbar{display:none}
+  .jump a{flex:none;text-decoration:none;color:#cfd5d1;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:6px 12px;font-size:13px;white-space:nowrap}
+  .jump a.bad{border-color:#6b2c24;color:#ffb3a6}
+  .lhbtns{display:flex;gap:8px;margin:0 0 12px}
+  .lhbtns button{padding:11px 18px;font-size:13px;background:var(--card);color:#cfd5d1;border:1px solid var(--line)}
+  .lhbtns button.on{background:var(--g);color:#06110b;border-color:var(--g)}
+  .lhscores{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:10px}
+  .lhs{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 10px;text-align:center}
+  .ring{width:64px;height:64px;border-radius:50%;margin:0 auto 8px;display:flex;align-items:center;justify-content:center;font:700 22px ui-monospace,Consolas,monospace;border:4px solid}
+  .lhs div:last-child{font-size:13px;color:#cfd5d1}
+  .lhlist{margin:10px 0 0;padding-left:20px;color:#cfd5d1}.lhlist li{margin:4px 0}.lhlist span{color:var(--mute)}
+  details.more{margin-top:6px;background:none;border:0;padding:0}
+  details.more summary{font-size:13px}
+  .disc{color:var(--mute);font-size:13px;margin:10px 2px 0}__FOOTER_CSS__
+  details.more[open] summary{margin-bottom:6px}
+  @media(max-width:600px){
+    main{padding:28px 16px 56px}
+    h1{font-size:38px}
+    .logo img{height:30px}
+    h2{font-size:19px;margin:28px 0 10px}
+    p.lead{font-size:15px;margin-bottom:20px}
+    form{flex-direction:column}
+    button{padding:15px}
+    .jump{margin:14px -16px 0;padding:10px 16px}
+    .head{gap:14px;padding:16px;margin-top:24px;border-radius:16px}
+    .badge{width:68px;height:68px;border-radius:14px}
+    .badge b{font-size:34px}
+    .badge small{font-size:10px}
+    .head .dom{font-size:20px}
+    .head .sub{font-size:14px}
+    .grid{grid-template-columns:1fr 1fr;gap:8px}
+    .tile{padding:10px 12px;border-radius:12px}
+    .tile .k{font-size:10px;letter-spacing:.1em}
+    .tile .v{font-size:15px}
+    .f{flex-direction:column;gap:6px;padding:12px 14px}
+    .f .lvl{min-width:0;margin-top:0}
+    table,tbody,tr,td{display:block;width:100%}
+    tr{padding:10px 14px;border-bottom:1px solid var(--line)}
+    tr:last-child{border-bottom:0}
+    td{padding:0;border:0;font-size:15px}
+    td:first-child{width:auto;font-size:12px;letter-spacing:.04em;margin-bottom:3px}
+    table.subs td.sn{width:auto;font-size:14px;letter-spacing:0}
+    .lhscores{grid-template-columns:1fr 1fr;gap:8px}
+    .lhbtns button{flex:1;padding:12px}
+    .cta{padding:18px}
+    .cta a.btn{display:block;text-align:center}
+    .note{font-size:12px}
+  }
+</style>
+</head>
+<body>
+<main>
+  <div class="top"><a class="logo" href="https://gintech.hr" target="_blank" rel="noopener"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAmsAAABXCAYAAABbawIbAAAACXBIWXMAAB2HAAAdhwGP5fFlAAAAGXRFWHRTb2Z0d2FyZQB3d3cuaW5rc2NhcGUub3Jnm+48GgAAIABJREFUeJztnXt4VNW5/7/v2jOTBPDCRUABrdZLj7faIiYBL9BaFRQVgVQyCUj15Ebpz/Z4aU/bw0l7ejntOdWWktuhouRCm6jUK/UeKySTxNSqFYvY1ha0gHJTCUlm9np/f2TQGHLZe2bv/c4k83kenocns9Z632Rmz3rXem/EzBhJ5LZXTVBhfRYRJjPTSQyeTMAUgCcBdAIIY6DhB2EUgDQAGQDSo9MPAtAATAAHmHGACAcA3stMu0hhB2l6BzD/rgzedt9FK/YK/ZpHUdhe5f/wsDlGQjb5I2ZN5sr37czJaSwb4/eR3y2dBiI8bsKh+rMXd3sttzfBzeVjJeWnSJFIhDMMXT+94KC0HrGS09Bg+E/edxrBPBVMJxIwRYNOBNFUAk8CYwwYo0FIAz7ad0ZFp/fsOYxOEPYTeB+A/Uz0DjPvVKz+oRlvcRptrZte8J7I77e1IeDf995oCdnplBb51ayvfOCFrDmNpb6TfBOP8UJWf/ikBLvNzVvuOabT13khaTqbiM5h4F8AnKuACQDQY6My6KMZ0f/xx//th+N6/X8CfTSOQNQzl4kBKJgayAtVvAfG6yC8ykAbG2bbWTPee30VVmnHflGLHIror5GP/sdruQAA9v0GwI12pgTS1UsATndHoYHxv793LYB/9VruEYIt5dPJRy9KyU+RItEIhM0HASyU1sMKOS+sPsEfCMwg5nPBOBeEcwLTcDYY6YAC0GuL6X1RMtSe0/P6idxrnyIQmBhEAIUZ+aGKdxn0J4D/AKKQqcyWDTNKdrjwa36CwPt7/wM++rbbcvqjE92/BLDSC1knpU/6VwLKvJDVFwJeGTbG2vK2sslhbVzMmi8mwsUwcAGxMkA9D4cQE0C4BMAlBIBMA9tDkz7IQ8XzRPS0qSJP181Y8ZpHuoh92THjATvjg01lF5BSnhtqAEDAsiVtZd/z4kuuX/maFg3yxZ0ixcjD5veHl+S3V53IYb4U4EvBdFnA7z8bzD1PsMfPMQMnADwHwBwwwzAV8kLlfyNWT0Hxk10+9bRLN5Q3uLCmJRS8+2yQ6B5KDyStsZbT0GD4pr53sSKaz+D5BHUm0HPKSHCOAXANM1+jTAN5oYq3iPl+DWqoyy5qYxdsy2XNFVNAyHJ6XYt0GKPHPG5nAiljoaCJ7fdF6GsAbheRTlgkIjdFigSEgS5SkUel9TgCAZTbXDFDEd3A4GvR47GJvpiIIUV0KhMXgFEQCOvuvFDFk8TU0BWgh5ww3JY2VZwL1etv4C27u3aMf8GLnS23vWqCAi5zX9IAKNyfVMZaYXvVqI6InqvB1wam0dUAjQd6roOTmE8x0W0E3BYMVbwZJKr0UWSdk/FuWtGij057HsPApvXn5x+yOUvU5cFEhcHN5T+svbh4v5dyJW8UU6RIRAh4wm68q9PkNDQY6afsvczUWBAErgdhKkv6a2InAOAaJr4mEOaOvFBFvdZUVTezsDnWBVlJHi55Y/3ixaYXklRYL4BU2BhhW01m4dakMNbymspmwFA3g7EEwLFJbpwNxunE/FOTje/nhSp+DVY/q8kueDXeRVnzQqk/mWKydU0tfFI7wjHkoxIAP/BSKCmVulVLkaIXZPP7w0nyWtZOZY7cHJiGm7XGtGG264wCcJNSfFNeS+Ufmfnn+/eHNzw+d2WXnUVY0jXooQsUhIVy9jn/BkjgBINlrWvGa/blMfPNUOq85DzIxEw6gJtAelleS8WTzPw/tVnFT8ey0PK2sskgNdNh/SzBQBdU92O25oie1D7B13Ka7/pZffbXD3soMymCqFOk8IiwNvUjXgosRal6IzTxC4pUAZgXUALvkY7BfAEB68aN9f93fqhyHZPxy5rMW3YONW1Z65ozAeNcL1Tsh73vdO5p9ELQ8sa7j0d6+hwvZPWHjhqlCfdBDDatOYWU+jfAuBngUUPPGNYQGFcS6Mq8lso/MpBTm1m43c4C4QgtBMFwS8HBIMbvarLsuTAkT2p9mBhQo5bDo+yf3Jby8xXoM17ISpEiSXjaq1CEwvYq/6FunQ+a9C0CTh9pJa2iTGTwncyRW4Mt5bNqM4vbBxsc0SpH6raRgY3PzV4V8UJWJCNtARgBL2T1w/a6zOJXgAQy1vKby05nUiuhjEL01JlJ0RvmveEd4/+KTJvzSIkF67Oyd00tfFI7Gta3zWksrfLiSyGVBZoixSdhD1ygOVsbAmkH993IxN8FeV8qKBFRwD3VQxhqAECkFkLIqLUbXhMPrNVCqeQRBhqO/F/cWMvfUn4WG/QjkLoOgErtV/2yszscXmI3mLIng4UvcUupIQgjzLayuExtLHZLmdigU6ekTcwBUOe6pFQWaIoUvYmEI90Pu7V4TkOD4Z+2tyAAfIcJJ7klJ/nglr37I18fatTS1rWngvkCLzQ6CqIDXceOe9YLUXktq48F+b/ohaz+UFAfGaVixlpwc/lY5VN3aoNupdRN2mBENKkl9ZesfNfuRIqYNwAk8h4T8FSNTRcGAQsTzflARHcSsMGNkipHyG1bc46CIZ1UkSJFwsDAc7F851kht7n8ssA0+jmAz7qxfhKz1wTdaCXJwNThHLFEP+aHvOsy47sWH3cw8pq3arIKXqo+oonX0uc0lvpOypj4FeWj/2LwCambtMFh4I66zILNscwlyetbm4Usl7auPZWBz7mlT6wwcH4wVH4Vsoo3uSXDMI3FiWakpkghiXKhEO6y5oopJvAjRZQHz0vWJjwapHM3ZJa8ZWUwgcRiizU8dIFCLSSp7Eaiht6XBMpL2cHmioumpE96mZgqe6otpxgcfrAuq+juWGYGN5ePBfFshxWySkQHlC0XhqnDOW4pEy8EutPN9Zkp5QJNkeJjtM+nH3JqsVKUqvxQ5TdMwhsg5CNlqB0N4ds1mSVPWhm6pK1sGoALXdZoID5I60x7ygtBOY1lY4j5Si9k9UffuDxPjLXC9ip/MFR+JxE2AzjbC5nDgDe7/cZXYnW/kUELAKEMFqZn7TYVljypDQUDl+U3l7lS/iR/S/lZID7HjbVTpEhSfr9uRskuJxYKNq05ZXto8tMM/l983Bw9xSd5uDaz6L+tDja0yoGQwUvAw+tm39TphSx/hroGQIYXsvphZ3VWQWvvH7hurOW2lJ/fEdYtBPoxAL/b8oYJnQT15XjagRAJFitU2tY1tfBJzRIMdYcrC/soYW8UU6SQgBxygQabyxeTMl6K9stM0T/bu/1qqc1LgaTpMx0PpOV+TwIa+r4nrhlrBFBeqOIOxfRiIsYiJTIEXlmdVfCHWOcvb7z7eAYud1InG5iGSb+1M0HypGYZwrW5bWucvwHjVBZoihS90BEdeTCeBW7ecs8xeaHyB4ioHsBYh/QahvAhpXGDnUuBZc0VU8ByfabV6NGWXLXxUtheNQrEc72Q1R/9dWdwJcFg6SvVo/MOd6xjIMFKMSQFddVZxWvjWSCSlnEtwCIuUGY8v35m0R6b0xLWBdoLUqZxG4DlTi24rHXNmQzjfKfWS5Ei2SFw04ZZX30n1vnBF8tPI4MeAihx6jUmKMSqZP3Mwj/ZmRMhLCS5g/Wj9vtMx8ahCM8DaLQXsvph1xlZu4/q1+r4zdqNTVWf1h2Hmpk5ZajZ50+j/epf412ESa4ROil7mTrRk5rdUr9SBINNa05xarHEqyuXIoUs8bi5gk2Vl1KEmgGkDLWhILq7Ortwvf1poq5B71ygLLeHMnD/KqzSfX/uqLGW31L5JZ/SrQDOc3LdEcIHZPKiyukFHfEsktNYNgbAlxzSyS7ajIRtuUAjPQ+/p1nJceAnw3erY6tRKgs0RYpesKGNmFyg+c0VXyXFzwCY6LBOww4Cbx7tI9sxuLktayeBMcsNnSxwuKtTP+6FoHmbVqcxMM8LWf2hBjBKHdskgy2V12nmRwCMc2rNkQQDxdWzirfFu05amjEfUhksjC12XRiSJ7WYYC7Iba+aEO8ywRfLTxOrAJ4iRULCrffNKviH3VnBUPmdTFiNBOjIkwTsVkw3Vk4vCNudqGAuBGT6TAO8qX52yYdeSBo7LnAVgGO9kNUPu7t2jH+hvxccMdbyWsrziPn+VCeCmPlFbVZRrRML6SRygQqf1GJlFIX1ingXITOVBZoiRW9iyQLNC1V+P1ppIMXQRFhTzn3ZRW/HMpm13N4CT7NABX9P8MaB2krGbazlNZevANN9SJ1qYqW1+9jxtzuxUGF71SgCX+XEWjHAKkIb7UyQPanFDgFfi7qbYyeVBZoixScIs3UXKAEUbK64G+DvuKnTsIL59tqZhb+PZWpue9UEIlzqtEpWYKALKmKrz3SsFLZX+UG4xgtZ/dFfFugR4jLW8kIVd4Dol/GuM4LZy9rMcarP2Yfd5tViGSyEkF0XhuhJLT7GpWUYN8c6eWnr2lMBfN5BfVKkSHbafz2z4C9WBwdDFZVE+H9uKjS84N/UZBfH1A0HONJnWuZCRoGfrMlc+b4XsjpM8wrIlXvZ+07nnsaBXoz5j58XKl+G5Lt+/hCMPSDsB3AAADPABBAIo8EIEHA891T+nwB3Y780Ey2tnbni704tKBz/Zc8F2l41QQmd1JyAmW/L2dpQHouhrXVkMRK9rlyKFF7C1kMogqGKVQTEnTXvIQdB2AXGfgAfAgADDIZBhOMAZICRDsJEAPHd2PfP1u5OviWeBUT7THuYBaq1XC9QBjY+N3tVZKDXYzLW8psrrwLR/yFRNxyiA2AdIlCLZn4NzNuNMcdst1ujZVnrmvEavqls8jQoOhmapwF0HojPBzAtHhUZ+HFtZqFj2S3LG+9NRzqJZbCwwbZcoEbYvJ5Byew6n5p2cN+NAGynv0OurtyjBHrNa6EM/SmAvuy1XABgxouK6BkR2eDrAHxGQjbADxLUdhnZ9tEcqbMyLhiquImAVW7rEyMdBLRpYAuY/6gM9UaX2fFGffbXD1tdILi5fCz7MU1pOrlnz8HZIP4cgPMRmyH3Ppl8QzzB+csb7z4e6emzY50fJ+FuDjzihaDC9io/9TyzIvTtBdoX25vl0tbKC5m4AYnWOorpNSj9AGt67MysXS/2V6fELvddtGIvgL0AXu77Wk7zr8alG+ELTI3PKvAcBs2B5YeJngvvGPcfTtaBjqQdvgqgY5xb0TrMeLH2wuK/2ppDtEjoAOMYTPzNUpTW2PmsLWkrm2ZAzXBTrwFg1uZXaxy8ybVKXqjy+zG2uI0bAn5YnVVo6yDhBKUoVdtDk/K9lhvF7A5HiuovWfmukHxXyGspu4KgqpBYlwT7CPgNmB72daU1xtu3svbi4v0A9gN4pffPS1Gq3twy8Qw2kAXQPBBdAebjh1iOGbS8ZlZRXFUGIhlpC8BCfaaBp+uzb97nhaAPu/UXiISqWRAd6Dp23LODDbFlrOW1rJ0K5sfgzlWtbRjoUuAazVRVm13YOvQM54h+gJ6N/rsrZ2tDwP/Bu7MUG1cyeD4GaljP+KffZ+bWDJDxEStMaqHYhqjsXVNHT2rDoV/fv7wZmngNsvCw1QmCrbXanHS520MsNrFjdEA9ISF4W8uJMxX0SRKyATQON0Mtt7nqM4rU/UiQSwICXgLTT31daRu9aCy+Cqs0ZmEbgG0A7pvTWOo7MW3iLAW1GMRL0H/JrJ/WZhXG1boLAFjSBWrDPR4vomFEzA8NFVJj2Vib01jqm5o+cQODEqHoYISBCm1GflQbR2sSJ4n+oZ+L/vtmXnPVeSD9ZQJuZODT0WERDV6ybkbJLidlz9u0Om3cWP98J9e0A2l9v53xwic1R2Hg3wHrxppgFqhnX3q9yW1bc46C8S8SsgE8Gm+R6VhRcgaqpzE+XpDTfFdGGmX8hgERz0Ef/kyKb6u+qPgxSSWisU3PA3g+Z2vDNwIH917NipYS8zwAAWY8+07X7m/HKyenveo4P/HlQleZZjjSbf27NQ5yGhqMwDSIuUA1hjZKLRtrU9Mn/xeDL45PJQdgvABFRbWZhVulVRmMmuyCVwG8CuA7eU1lM6DUlwH6e1120fNOyxp3vP9LAI5zel1LEP2xOqvkTTtTJE9qzkOZ+a3ll1RfVNxvIcPe5LWsnQrItNaKaCWygZNpiJUo8bI9TR+5FGS+QUI2AK38ylYXkUQnoDLuYoZ0D91uMP3n6AD9TywFZd0kelGwEcDGZa1rxpvs+7Kh+f7BgtWt4o/oawXrpz7n1Q1x+il7L9NarPvFB2mdaU8NNciSsZbfWn41w357CocJg/CtM7J23+VEPJqX1MwsaQPQ5poAwetbZm1rQ8xrWX0syP9Ft/SRgE11J4AhjTXmyGKhJsh/sFMWwUlILpnCs/Y0fQm2lGcCdLKEbAJeqJ5e8E8J2W6QF6r8MoBCSR0Y/IZSKqf6osKjYpcTjWicdZlT65HGQrkIQe9coFqL9jx92IorfUhjLb+96kTWdB9kgzrf08yL6rKKHb+VSnYK26v8AK6Vkm+AbT1QzP75BKS7pY8IxPNyW8rPr8ssfmXQYUKGC9l8j5xiWeuaMwFDqk/w77xqT3M06gap+FEmbgq+WH6aiHALhMOBA1YDxoNNa04hZVS5rdNgMONZmFhUfXHhfkk9JMhpLBsTSFdXSMln8AfBUPnlXsgipgVSFo4GWYorHNJY47B5F0Dj41cpZnZpw7y8bsYKz0sOJAMd3fxFSGWwAH9an1Xyuq0ZRIvAw8UF+hFkMN0BIG+gAcuaK6aAkO2hTh9h2qgM76hcbSyWkAsAYLYVR+komuVuI5i+RRF8S0j6kKQhkgtgg5WxpIxfQK5HIwD+XaArY4EXCQSJiD9DXQMW6jMNgIAaz+6I5K6iOsb46XdWBg7aeSDYXHGlVH2kKHuY6NKUoTYwor1AbcYE5TSWjSHmK93SRxIGbryxqerTA70e6XFVe97pg4BX6rIL/uy13Khskc+ml+1p+rK0tfJCEBL2ZksSBrpYdVsKzM8PlV8LQY8BQM/t2x+5fqQaakDUBZrCZfgRq0lQA96sLW+8N53S8UvnlLIHA12K9YKarJIBCzsWtleNOhQ2n0VyF1ftyzM1WUV3WhmY09BgpE3DdVL3VKRh6/ZC+qTmMoah9K0AVvb3IjEWSZzevEx9783S1rWnMvA5CdkK/GS1R+1p+qJNwVu1BIcYv6vJGvp9KWyvGsWgX3ih0wC8aajI4sfnruwS1EGUwvaqUSCem1gl7YYfbKNB/YBGTnda578TcLozKsXE16uzS5oGG3AowvMAEsmucwuGdQM5MHXfbAZOcFOfgWDwG+tnFv/JzhzZYFX3IeCW5W1lP+hbmmV5W9lkkJopopSyZ1A7RbSllgiipSsUFiR7sWe3YIv1GA916++CcIrb+gxAmIlvjAbqj1iie6tMn+mRw+FwF2+yOrhft0xuy9pJRPg353SyCeGJuqyiiiHHsRYrC+AS4TD7LdeVIVEXKDXYGf/xSW1Ykx42jRV9fxiJqEUADM+1IWyrkStxI/XZ9Kw9TV/yWys/C8ZZErKTgDDCPKRresmWX54Ewq1eKNQfDP5ebWZxu5T8RIFYbm8ZOfAmO0lQ/RprxOE7AIxyTCd7HGbTLOQh0qmWN96bDsj1wnQHfsZqplQpShUzrndbo4EwbVzfAiPppMYrbt5yzyeLd5JMIVzWqJeQu6StbBoAiZZagIftafqizdQGNxAEPBVtpTQoSvnugFC2OAF/2b8/8lMJ2YnE8sZ70xkYZntrAmJzDz3KWMttr5pAoALnNLIHAT+x0hYnnNY5F4lR0dox7ATsb2ueeAkIJ7qpz8Dw3zZkF71kZ8YIOqmN7fJ1f/T85LasncSASDFpZcjEq/lMYzGEgl2kYvQAgISM8mTASmzO8rayyUQQ23uYcftIjlM7Qk+facks3OFPLElQRxlrKqy/Cbnenwe7/OouKwNF+3i5g9kVjjxkdbAS/P0JytaNzbxNq9NG1EmN8fWcrQ0BAFAwF0LCBQpslyriyXKtliJetafpS27bmnMASLXVSnQiOqCGfF+6TbodEEtAerU2u2hYdX6IlZ4+0ynchIAnamwmQX3CWAtuLh8LcJGzatmAuKx+esHBoYZFN/9rvFDJK5jxvNXWGj1V8EnMBcratHV7MXZcYKSd1KYEDu7tqbkm1QuUZOqMLWuumAIgS0I2e9iepi+SbbUSHqZn66YXvDfYkODm8rEk2amA+CdDhd6MBHqKrPPV0noMdygGD8AnjDUykCsYV2SaEdNSJuT48b7LIdUL0y3IetZeMFQxE8A0F7UZjB21M0tetDOB9IhxgX6Mwh1LmyomAnyJhHipjEipenIAoGzGgDiJYFuthIfV0C3phPeeffv2RWwlTA1XOkzzCgBjpfUY5oS1qW0nQX3yS5VouWPq2OfJDbO++o6VgaxpuJ1ibTVfltwYGNxg5wSas7UhAEXz3dQpIWGcxQrrYLH/rsO8VZdZ/AcBuVCAVANz01Q+ETdWsKXyDABSbbUSHZPhHzq8Q3LvYdqQilXrQeuUC9QDnraSbNOXj4y13Jby8wFMd1QlOzDXWBkm3QvTFQibrTZfJoBYbkOEYnt9JtM+fO9LYD7eLX0SGbE4PSJbBrVTSCZTAHihLvOW3RKCFWu5tloJD/1+qPclr7nqPAjuPWTo30jJTiQK26v8BL5OWo/hTqxJUOrj/yjJW7WIv6vrcSsDO7r5i4BYL0x3YLLsAs1trpgBiBWMfPv07HdDdiakTmreo4QyIokjN0AmmQIk6AJlUOozPhA8tAsUir/igSYDsX9nx55mQfkJw4fd+gsYbntr4hFzEpQCogHrmuV6gDKa182+9YClocRit0ouwQaz5UbbwlmwD6zCKm11cPSkJnELygAs6znM2FGdVdAqIZjkbny1AjZKCF7auvZUAJ+XkJ0EaFObg74v0nsPET393OxVESn5icQwrLCQcMSTBKUAIK+18ny5ml0AFD9nZdicxlIfQa4QrEs035dd9LbVwaLxatrejc2hSGQOgPEuqTMI3ArAchmUYQXRAyIu0PaqCQBmey0XAAjcZOcZchLJtloJD2PLUHHI0nuPZk7dqqGnzzSAlAvUZeJJglIAwJqvdE6dGND0RyvDTkqfKNYL0y0Y1rNA80NVn2fg027qMwi7w2+P22JnAmlDxLAkxgMm4/sYgan4GjIuUBXWCyCTTGGrGbILpG4jBoCUhc+iqa/wQJUBMRREahEmGumn7L0MwERpPYY52ufTMV8iHIlZE31gWJGlhuAKNOxcoNCmZReohhZ1gdYvXmxaHZzT0GAwscgtaJiNBzdkF70Epqck5Auy66zMfzaJSJZzobChDcvPkJPktaydCrm2WokOqwgN6ZpmItG9J0x6u6T8REHr1KHDfej5dTNKdsU6WxW2V40SzOACAIQPm0NmQuY0NBgMLPBCHw950UprrSMIxgRBKXu3F4IntfZfzyz4CwAw4wcC8sVg4H47MYVOsbzx7uPBmOO13B649b5ZBf8QkcwRsbZaSUDLUO9LTvNdGRDee8xI16DFekcCpShV4GG3tyYeVpJtBkEd6oqcQ0CaU/rYhYEuK53n/VP2zQIw2QOVvMSyCzSa3v4ZF3UZjPd2dOz+vZ0JYie1XpmQtTMLfw/GCyJ6CKCECuF2p6dfDyAgIVsyCzRVCHdgmIZ2gaYbo86BUNP2KOH67K8fFpSfELzRNPli0Zj1kcGQyTZDoaDobKe0iQWyWO2clB5uhXAR0cryRkMk6gLdaCdjSvKkRlp/0iVG/CMJPbyGgHd3du7eLCRb7LMZZhkX6PK2sskAsiVkJwWGHvJ90Vqf44Uqg+Cf01gqEmeZSJAagR1mPIbATVaL/g+EIijp5sP+eZtWD3qzV4pShWEWr0bAS0fcdVZgluvaYDeAW/Ck9nL1rOJtvX9Qk1W8iRm22mMlIwx+QKIEwc1b7jkGwOVey43SbucZcpKwaSyGUFutRIcZL9ZeWPzXocYlwN6DE4xxI7q1Uk+f6ZQL1G2cSIJSgBa9WQOACWON0wZ7fXtoUjaAKR6p4xHWG23nbyk/C8Qyp1CiA+HjxlsqrfLRFKGTGlH/D4RS+LHXuniNVC/QLl/XdZByZQkV/wUAQuo2YiDIcnyr/N6T5vdL3+6JsqSpMgtyfaZHCo4kQSmApKrhfwSzccFgrw/L2BDTxubqoxwXNRkUZmysP3txt9Xx0ZOaSBYose7XAK7JLHoQTK95rY+H7H2nc0+jhGCGXIeKo1zeHiHcVivhoQhbis1h0KdcVcQCTMiS1kESlXKBesGQyTZW8DH4GOmEJlY8H8CG/l4jgIKCWZBuQMArfd11g8EsZ6wqZS+DJdhSngnQyW7pMwivr88qeb2/FxjgfOAnDNzntVKeQHhIwgWa01g2JpCupGo0vmrnGXISQ0euZ5Jpq8XAUwA/IyHbCorpkI335RhXlbECYzEw/G/e+yO6t8oZa4RKYrLUuSheGFwAQMTlTTY6FA2GD6DRTiwUF4z5y1rXjL/vohV7+76U21wxAyTWC9MVNGD5zQu+WH4agT7rpj6D8L6vI8PexiAVW0fcMNjLXTvH1Qam7f0ugNM90sg72LpL3Un8GeoaMDIkZNvpp+u8aIjFjyrF36++qHi4ZDjLG2vA54NNlZfWziy0le0+HAg2lV0IpT4lJH5nbWZRsRfdVpY1V0wxCXe4LWcgtN+ZEBUfgDFOLBQnY7T23Q7gm31fUND7NDvvBiSlZoL5VqfXtQIbpuWNhsLqyyChQvyMh9bNvqnT5pwFEhe1eoiYrfrFi81gqOJnBJR5pZMnEB3oPma8yE0LaSwUu5RX1sveOMmy1jXjAWO2hGwAu7r+PqEJFwlJdxgGxiRCkTpS/MNSlF4qUaNQElLGQhZq8kJAg1dt8bSiRWAW+ahZTbaxgg9C9ZH6wuBv5DWVPVAzs6St98+rs0veBPCm0/LyQ+VXssxO8+e6GSusx0+RXEwBW2kX04u8prIZUGoAp0qbAAARn0lEQVTQZBGX2F6XWfzKUIP27w/fM26s/zsATvJAJ29gfshOTKFTFLZXjQLxXJEQCsK2mszCrd4LBrRWYm21wGSri0giE3XB+aX1iDJre2jSt5A10opoC+4tHiZEsWaxQ6X1ZJuhUQD2ObVYnPih1P3LtlS5Hu80p7HUxyChprXW3TdLQhWfAvB593QZlA/DuuNJOxNIyfQCZWBQF+gRHp+7sguEn7mtj5dI9QLtiOi5ciEU/BsZuQALxviwMiV7oDpK9FbFk3gli3wvv6V8ubQSgzFv0+q0YNMaR0KCljRXfA5yISG7zsja3eyFoNyWtZNAmOmFrP6wmmxjBQWmd51azAFO1oZ+Nrdtjavp1CelT5wNYIKbMgaCtfUvXEW0CELZHwQ8are6t9RJTcF6cWGVMboCwHBpMfNBWmeaSP9TSaNlKJe3WyxvvPt4gL4gIRvAe+8cfne4xKoBABicSM+hYqa1ec2V/9FT1zMxWNq69tRgqKI4P1T+8Lixvr2kjP90Yl1DrpcvAG7wyuWsYC4EZJKB0E/dz3hQIE4kYw0MfFqZRigYqijOaWhw5Y9MJFZg9s3amSV/tDqYWPCa2kK7mN4Em8ougMhJjf9Wk1XwktXR68/PPwSm1W5q5BUEPGw7ptAB5m1anQbG1V7LjWLJ5e0G4fS06yAVNkIQKXrsJgRKJGMN6NkPS7e3THouevPkOcsb703Paym7Ij9U8bO8loo/ax35KwFlDJoP0Gh2LilDrMKC9rBFHGu5PXSgup+x4iPgbaHw9cEYQ0BZYNre4ryW8p/s2xdpeHzuyq54F81trvqMAXM+SKhuGdvoBdqydiqATBe1GYwOlTFqk50JPS5QiU8S2Q5U7Q7QzwNh/gaA41xSyhOcqIodC2PHBa4C87ESskEyma9AT71Hqe9KEnJ3uwrjHeGqUf3DuNQgvJgXqniIwWVnZu151q2boLyW1ceSDsxk4ovBuBTpmAFW6dyjx1EQxZ8QuLSp4lwoSHWP2B3ZOcGTtni57VUTFOFSL2T1x0B1P2PFB6I2MAedXNRBzgNT9bix/ruCLeWPE6vHTXDLhqyit6xMzmksGxNIMzKJ+GoG5ivC6UJJBQAAZdj4wtXhRSCSUZbx+Prz8w/ZnCTlArVdw6Z+esHB/FBlBYPvdEMnb+BDowPGEzKy9Q1StRkV2X+/nSCvZfWxgP9LErIBsGZ9VX6o8otC8m2hWbfXZhcPHUeq0A6WK4MyBArAAgIt2B6atDsPFZsAbtSEl47xGa9XTi8IW11oTmOpb0rGlMmku0/WSn1aMZ3DjHN7utL4T2GKZipaeaQ4/ps1VpJ/c97oVZIMRcwbAJJKBnptfXb/dT9jxUdMIan0XRtMIKalAC81AOSFKvYD2M5E7xDrXQR1kMEREJvQajyITyDgM4F0dQ7ARoL8dm9VX1TYvt7iYCK5UzzbzGARPKntrM4qaLX6N+2NScZdiiNfA4TqhMUNPVY5vaDDa6mF7VV+Yprvtdwotp4hJ2H2zyeptloAEegbSfA9DQAgwk1WxjF0CyVHe9VJAG4C6CbFwKGwDueFKnYB2AFgNxFFwPp9sDKZ+Hj0fE5GoefmfsqU9EmTwBGDSYEYYHA8Z534jTXJJBkP401Jq4VSZa/IBQ+AL8OPPxwK4zCSa9MaC+AiYgZA+OhLjAlH3pyE+1oj6+665W1lkxlKKoOlkxB+3M4EqZNaPLV66jJv2R0MVfyKgK86rZcXkFCQfYdpXgGQTPNrG8+Q46KHY8s7dwh3c+ARSwMPoy2QDhNyAeCx4kdPP81pAMDRfcgjwyAuY21Z65ozAeNcp5SxiWdt8YKby8eSj2Z7Ias/mK0nvVlFVU4vCDPgiQ95ZGO9j2E4QgsBoSMn44mazJXv25sis5HFe0rThv4JAM9rlDnA4a5Obcugdgqt5XqBKqHG7YXtVaMASLXVSjaers++2VI5qPrZJR+C0Oq2QsOMuIy1iFZyfaaBjV4lyZBBCyBXQ3Z7TXbBq04vqgCAmO91euEUn2BnbWZxi+XRJLch2nWB9pzUIHFSi7tWz4YZJTsYVOuUQt7Bm+pnl3zotdQ5jaU+Aku5QHdWZxWIbOyHwjwfPW6tFEPAdg1qJgmvdjITl7FGgnuLl4ctEixNYrXup10UAPi7Mh4EsN8NASkAEN1v1X2T2141AeBL3FZpAMII86N2JpjaWOyWMoPjTK0eU9MPACRXVXihLNApGSd8AUL1Ce08Q86LTrlALRIJR7oftjOh208bANiq5zjCCeRsbYjpxmhp69pTwXyB0wpZguhA13HjnvVCVE571XEaEEvGsVP30966ANbNvqkTTHVuCEgBEFl3gRrdeiHk2tk8WXtxsS2jXSqWx6laPb+eWfAXQK4chF0Y6IKK2DKonYK0TIcKQK5TQ07zXRnMPFdCdrLBwHP1l6y0VbezfnrBQQIeckun4Yjv8P6YyuaYOizmAgXzb71qi+eP6GsJSPNC1tHYq/tph4/jopTxY4BtlmtIYYFdp1+0Z4vVwVrwFE9K28sCbV17KgMSxSMdrdVDSv0ICZiT0h8E+zGFTpDT0GAw8fVey42y66zMfzZJCPbTqLlA/LWtRgIqxgMUQX8PwLAq+OsmHNYxfR4JJHdD7KE3gLTkTbh7SVAfGWs1mbfsZKZh1TcxEWDgfqvuumWta8YTMMdtnQYg3KUDtk64Uic1Ah50slZP9UWFLwN4zKn13ISEguzTT9l7GYCJErLtPENOQ4LNrpMM7fPpmG7I1meVvE5M9zit0HDFYGU7bm1JW9k0ABe6oI4VPvB3pT/thaCcxrIxIFzhhaz+cLNQ+ScyDscE1I/RUzsmhUMoGxmLEdN3PaRcoIRnrWZxfTxF5qRmO4jZAgrqv5xe0wXC2tSWyiI4jRY8rdp5hpxk3qbVaQCukZCdhPx+3YySXbFOJubvAvD8xjgZIURsG2tGTxaoVJ9pz9ripaUZ8yFXhmxHXXZRm1uLf8JYq5xe0AFGCQCRU+wwZE/XjvGWmy8TCZ7ibZ4IBE9qe9/u2vW804uuzypoAeg5p9d1mKftxhQ6QSlKFRgLvJYLAAS8u7Nzt0hpofFjfVcCkGmrlWRQnDcK62cW7SHGHU7pM5zRsH+zBslCuB66QLXgHspgV+tAHlXLqya76FECvu+WwBEFwXJrjeWNdx8PuQwWU2l7Qb5SJzVXa/UwfuDKug7hxo2iFd5snTgLhBMlZDNYrIG5ZPxokqEjOhJ3G7Dq7KJKAPfGr87wRil7MZTLmiumgJHllj5D0DE6oDxpi1fYXjWKwFd5Ias/FLOr38/9Fl49PWv398CUFDE8iQu3aK3utjo6kpZxLYSK+DHj+fUzi/bYnCbTC9RFg6Umu/AZACKB7BawXRbBKbQpF5jsZXua3gi31UoqCNy0YdZX33FiLX9nejEBrmTTDRe0zf6gkZ5Dh1BTbH7Eq7Z4hyI8D6DRXsjqh12nZ78bclNAv8baKqzS3QEKArCcxZiiBwa/QYRFtVnF2XXZBX+2PE/w+paUPQMoelLLdEufAfGgVg+B/9vN9WMllrIITkAAEcm4QOFhe5q+HAqbl6OnrV2KIXDSzbVu9k2dWpsLCPiLU2sOQ2y55kULxHqZBcqSyUDO1P0cjAFbGtVPLzioRo2+koGn3FRg+MB/A+Pmdzr3nFOdWfSAHd/1zVvuOQYQy2DRZiT8WzsToic179theVCrpyar+BECXnFTRizEWhYhXpY0VWYBOFlCNoF/K+UCTfUCtQwb2ojbBdqb2pkr/u4z9MUA/uTkusMFBbbsBs1tWTsJjFlu6jMIHcboMZ60xVveeG86A/O8kNUfTtX9HIxBN9z15+cf2r8/PB/ARrcVSV74b8x0y2i/cVZNdtE9sWwuXaprPoB0F5QbGsJmuy4MsZOaBw8EAwymH7stxyYxl0WIF6UkA3ZlDNQ5jaU+gK6VkJ2EtNw3q+AfTi+6bkbJLqXxRQAvO7128qMs36wpmAsBGC4qMyAMbFp/fr4ntVsjaYevglwykKN1PwdiyNuRx+eu7KrNKloIwm0MdLmtULLA4DcAFIz2G2fVZhf+qnJ6QTjmxZLomlrwpOZZrZ6unePqo+9vgkDPx1MWIS6EskBBdKD72AnPSIiemjF5DgMnSMhONpjciyFdP7Noj78zPQvAL9ySkYwwW08wYC132PKyFygL9jx1uu7nQFhyZTHANZlF/8uGOT0RXUQewgCeZuac8I4JZ9dkFf1fXEYaejJYAFzpjHq2YW1oW7emcic1esirWj31ixebYPUTL2RZgu11lnCKvKayGSCcJiEbzA951Z7mKNGpQrjWMay30ouFdbNv6qzJKvp/zJwDogNuykoCNIBGAiy1m8ttr5pAhEtd1qlfGOhi1e1JkmJPr1S+2gtZ/eFVlr6tuKO6GSteG+VX2QSUAvjQJZ0Sj54viV8w0Vk1WUVfqs0ubnDKku4I62sEM1iaN8wosVUEWeqkRh4bLGMCtB7A372UOQDa1KZIGAKpkdcLNFpT7joJ2UlIe+2FxX/1QlBtdnGDEaHPAqhDkrSGc5CXmeh2kO+UmqyiOdXZhb+zMoki5g0QKrLuZVu8wMG9V0AuGeg9N+p+9oftNzKahvufue1VvzTCfJsG3yrXNNU9GOgi4Cliahjlp/srpxe6kn7MgoHMZHNDzG2vmqBkTmofdqHTk1o9R6icXhAOhip+RsDPvZTbFyfLIthF8Ibpg7TONJHEpjdDky4FMFlCdtLhcd2/aGxcMK+p7G5S6qcMXOalfC9h8BsEatCGuaFuxorXYlmDtFoIkrFrPW2LJxlGBHiWBBWz1V03veA9AN8MvlhexRGsINAyAOOdU02EbgC/Z6ZfB7oOP7Bu9q2uXrsvb7w3HemY66aMwdA+bSsLVIX1Aoic1Pix+uyvH/ZaaqAzvSqc1vlNqYKwgLep770JNpVdQEqdLiEbwCNeubz7ooGFQgWpkg7S7rpAB6JmZkkbgNnB5oorFfEKBs2DUBC9k0RDjDYyqwdqswtejWet5Y13H4/09NnOaGYbz9riFbZX+QGIJQN5GZcX98YbvQb/t+WN9347nHF4ETEKGXSxA7p5xQ5i2gToTV1d/HT97BLP3LvhtM65gL0Chw7SZtuFQVgo4YCQMljWzb6pM6+5cjXAP5SQDxfKIlilxwUqcypnQRcoYdINErKTkJerZxVvk1SgNrvoCQBPBJvWnEKGKgTTVwBMktTJJnsBPAPGEwbwxH3ZRW87tXAkI20BWKbIOgFP1XjUFu/Dbv0FIozzQtZREB3oOtbdup+9ceyWJHoSrgFQs6y5Yoomnhs98VwOOYPkKBj8BgghgmqBphdq4jzBxAMRFkoFXzDstcaIntTmuKXPIHhWq6dfVPcasP92yMREuFIWwRpiLtAOY9QoT13eR9jWcuJMBX2ShOxkg0jmANUftTNX/B3Av+c0NHw3MG1vFhjXgHA1gPOkdesFA3iTiZsBbCGozbWZha+71UuSBV2gnhbClWwJ50Hdz9644tKKnhDWAlibs7Uh4Dv4XjYpNYOYPwfg8wDOhPtFVTsI2AZgGwhbWeMlHVChqPtWnML2Kj8DswB43pgbsN/HLJyecSXAhwB4UjfnCAQ87lWtnv6oyVz5fl5z5d0gvtVr2UT0a69lAkCwpfIM6onb8v6zyXhU6v0mra8AyTyPyYbU7edgRJO+tkT/fSt643YJoKZD83QQPgfY66sZI3uop/TPNg16RSl+iTnyct+A+xqXhOc0lo0JpKvpkNlbTMMwPakJWYpSxZh4GYFEnlkmavBSHjF7b33nNJaNSU/3ncPQpzDzSVDqFAKmMPMUAMeAMRqEdAAZDIyKJjB0AOgCoxPAYRC6CLyXmXaB+J8M7FGEt6HVP8kwtlVfdMtbbp1aUqRIkSJFclGKUvXmlolnsKIzmDANwFRiTANhGgHHMeM4EPzoMejSAWSgp1zGQQAAozNqzB8A036A9wF4G0TvMOEfgN4Z9hlv1k8vOCj0K6YYxvx/exA5Z+P1Dx0AAAAASUVORK5CYII=" alt="GINTECH" width="619" height="87"></a><a id="lang" class="lang" href="?lang=en" hreflang="en">English</a></div>
+  <h1>Tko stoji iza <span>domene?</span></h1>
+  <p class="lead">Saznajte tko stoji iza web stranice i može li joj se vjerovati.</p>
+  <form id="f"><input id="d" placeholder="npr. primjer.hr" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="url" enterkeyhint="search" autofocus><button id="b">PROVJERI</button></form>
+  <div id="ts"></div>
+  <div id="out"></div>
+  <p class="note">__NOTE__</p>
+</main>
+__FOOTER__
+<script type="module">
+// The server part (/api/server) and the CORS part (/api/cors, or this browser when BROWSER_CHECKS is on)
+// load in parallel. Each section appears as soon as its data arrives.
+import { corsParts, dnsParts } from "/m/parts.js";
+import { assemble, normalizeDomain } from "/m/report.js";
+
+// Language: Croatian for visitors from Croatia, Bosnia and Herzegovina, Montenegro and Serbia (or with
+// one of those browser languages), English for everyone else. The server decides and fills this in.
+const LANG = "__LANG__";
+// true: the browser itself calls the CORS sources (DNS over HTTPS, CT logs, RIRs, Shodan, HackerTarget);
+// false (the default): the browser only asks Cloudflare's DNS resolver, the server (/api/net) does the
+// rest, so the other services never see the visitor's IP address.
+const BROWSER_CHECKS = "__BROWSER_CHECKS__";
+const EN = {
+  "da": "yes", "ne": "no", "PROVJERAVAM…": "CHECKING…", "PROVJERI": "CHECK", "+ još ": "+ ",
+  "KRITIČNO": "CRITICAL", "UPOZORENJE": "WARNING", "U REDU": "OK",
+  "Vlasnik": "Owner", "OIB": "OIB (HR company ID)", "Starost domene": "Domain age", "Web postoji od": "Website since",
+  "Lokacija servera": "Server location", "E-mail": "Email", "Platforma": "Platform", "Poddomene": "Subdomains",
+  "Sažetak": "Summary", "Nalazi": "Findings", "Tko stoji iza": "Who is behind it", "Domena": "Domain",
+  "SSL certifikat i poddomene": "SSL certificate and subdomains", "Server i hosting": "Server and hosting", "Web stranica": "Website", "Crne liste": "Blocklists",
+  "Tko": "Who", "Sekcije": "Sections", "Svi podaci (JSON)": "All data (JSON)",
+  "Provjeravam…": "Checking…", "provjeravam…": "checking…", "Domena nije registrirana.": "The domain is not registered.",
+  "Provjera je u tijeku. Ocjena slijedi kad stignu svi podaci.": "Check in progress. The grade appears once all the data is in.",
+  " · provjereno za ": " · checked in ",
+  "Nalazi se dopunjuju dok provjera traje.": "Findings are added as the check runs.",
+  "Tvrtka (sa stranice)": "Company (from the website)", "Sudski registar": "Court register", "Adresa": "Address", "Banka": "Bank",
+  "Vlasnik (registar)": "Owner (registry)", "skriven (GDPR)": "hidden (GDPR)", "Država vlasnika": "Owner's country",
+  "E-mail adrese": "Email addresses", "Telefoni": "Phones", "Društvene mreže": "Social media",
+  "Registrirana": "Registered", "Istječe": "Expires", "Nameserveri": "Nameservers", "uključen": "enabled", "nije uključen": "not enabled",
+  "CAA (tko smije izdati SSL)": "CAA (who may issue SSL)", "nema": "none", "Web arhiva": "Web archive", "od ": "since ",
+  "nema snimki": "no snapshots", "Povezani servisi (verifikacije)": "Linked services (verifications)",
+  "Pružatelj": "Provider", "Smiju slati u ime domene (SPF)": "Allowed to send for the domain (SPF)",
+  "nije pronađen među uobičajenim nazivima": "not found under the common names", "BIMI (logo u inboxu)": "BIMI (logo in the inbox)",
+  "Izdavatelj": "Issuer", "Vrijedi do": "Valid until", " (još ": " (", " dana)": " days left)", "Protokol": "Protocol",
+  "Wildcard certifikat": "Wildcard certificate", "Poddomene iz CT logova (": "Subdomains from CT logs (",
+  "IP adresa": "IP address", "Mreža": "Network", "Država": "Country", " (stvarni server je skriven)": " (the real server is hidden)",
+  "Otvoreni portovi (Shodan)": "Open ports (Shodan)",
+  "nije provjereno (izvor nije dostupan ili ga blokira preglednik)": "not checked (source unavailable or blocked by the browser)",
+  "Poznate ranjivosti (CVE)": "Known vulnerabilities (CVE)", "Drugih domena na istom IP-u": "Other domains on the same IP",
+  "Dostupnost": "Availability", "stranica se nije otvorila s našeg servera": "the site did not open from our server", "Detalji": "Details",
+  "Naslov": "Title", "Konačna adresa": "Final address", "Vrijeme odziva": "Response time", "HTTPS preusmjeravanje": "HTTPS redirect",
+  "Sigurnosna zaglavlja": "Security headers", "Tehnologije": "Technologies", "Verzije": "Versions",
+  "nije provjereno": "not checked", "skriveno na zahtjev vlasnika domene": "hidden at the domain owner's request", "NA LISTI": "LISTED", "čisto": "clean",
+  "Želite da netko ovo pogleda umjesto Vas?": "Want someone to look at this for you?",
+  "Gintech postavlja e-mail zaštitu, SSL, sigurnosna zaglavlja i održava servere. Javite se i pogledat ćemo nalaze zajedno.":
+    "Gintech sets up email protection, SSL and security headers, and maintains servers. Get in touch and we'll go through the findings together.",
+  "JAVITE SE GINTECHU": "CONTACT GINTECH", "Greška ": "Error ",
+  "Provjera da niste robot nije uspjela. Osvježite stranicu.": "The check that you are not a robot failed. Please reload the page.",
+  "Upišite domenu.": "Enter a domain.", "E-mail usluga": "Email service", "Neispravna domena.": "Invalid domain.",
+  "SSL certifikat": "SSL certificate", "razvoj/test": "development/test", "administracija": "administration",
+  "udaljeni pristup": "remote access", "aktivna": "live", "ne postoji u DNS-u": "not in DNS", "certifikat do ": "certificate until ",
+  " u CT logovima certifikata": " in certificate CT logs", " · aktivno ": " · live: ", " od ": " of ", " provjerenih": " checked",
+  "Nema poddomena u CT logovima.": "No subdomains in the CT logs.", "Poddomene nisu provjerene: ": "Subdomains were not checked: ",
+  "Lighthouse je Googleov test brzine, pristupačnosti, dobrih praksi i SEO-a. Pokreće se samo na Vaš zahtjev i traje do jedne minute.":
+    "Lighthouse is Google's test of speed, accessibility, best practices and SEO. It runs only when you ask for it and takes up to a minute.",
+  "MOBITEL": "MOBILE", "RAČUNALO": "DESKTOP", "Google testira stranicu… (do jedne minute)": "Google is testing the page… (up to a minute)",
+  "Pokrenite test za mobitel ili računalo.": "Run the test for mobile or desktop.", "Što bi najviše ubrzalo stranicu": "What would speed the page up most",
+  "Cijeli izvještaj na PageSpeed Insights": "Full report on PageSpeed Insights", "Mjerenja": "Measurements",
+  "Crveno označene vode na razvoj, administraciju ili udaljeni pristup i vrijedi provjeriti jesu li zaštićene.": "The ones marked red lead to development, administration or remote access, and it is worth checking that they are protected.",
+};
+// "1 upozorenje, 2 upozorenja, 5 upozorenja" / "1 warning, 2 warnings".
+const FORMS = { warn: [["upozorenje", "upozorenja", "upozorenja"], ["warning", "warnings"]], crit: [["kritičan", "kritična", "kritičnih"], ["critical", "critical"]],
+  sub: [["poddomena", "poddomene", "poddomena"], ["subdomain", "subdomains"]] };
+function count(n, key) {
+  const [hr, en] = FORMS[key];
+  if (LANG === "en") return n + " " + en[n === 1 ? 0 : 1];
+  const d = n % 10, dd = n % 100;
+  return n + " " + hr[d === 1 && dd !== 11 ? 0 : d >= 2 && d <= 4 && (dd < 12 || dd > 14) ? 1 : 2];
+}
+const t = (s) => (LANG === "en" && EN[s] !== undefined ? EN[s] : s);
+// Values that come from the data sources in Croatian.
+const VALUES = [[/^Vlastiti server \\(isti kao web\\)/, "Own server (same as the website)"], [/^Vlastiti server/, "Own server"], [/^nema MX zapisa$/, "no MX records"], [/ \\(prosljeđivanje\\)/, " (forwarding)"],
+  [/^uključen$/, "enabled"], [/^zapis postoji, politika nedostupna$/, "record exists, policy unavailable"], [/^nepoznato$/, "unknown"],
+  [/nema odgovora/g, "no response"], [/^dnevni limit izvora je potrošen$/, "the source's daily limit is used up"],
+  [/^potreban besplatni ključ/, "needs a free key"], [/^nije dostupno u ovom okruženju$/, "not available in this environment"],
+  [/^Spamhaus odbija upite preko javnog DNS-a$/, "Spamhaus refuses queries over public DNS"],
+  [/^zastarjelo$/, "outdated"], [/^nije najnovije$/, "not the latest"], [/^bez sigurnosnih zakrpa$/, "no security patches"],
+  [/^podržano$/, "supported"], [/^nema podataka iz CT logova$/, "no data from the CT logs"], [/^ranjivo/, "vulnerable"]];
+const tv = (v) => (LANG === "en" && typeof v === "string" ? VALUES.reduce((x, [re, en]) => x.replace(re, en), v) : v);
+
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const yn = (v, yes = t("da"), no = t("ne")) => v == null ? "–" : v ? '<span class="yes">' + yes + '</span>' : '<span class="no">' + no + '</span>';
+const date = (d) => d ? new Date(d).toLocaleDateString(LANG === "en" ? "en-GB" : "hr-HR") : "–";
+const chips = (arr, bad) => arr && arr.length ? '<div class="chips">' + arr.map((x) => '<span class="chip' + (bad && bad(x) ? ' bad' : '') + '">' + esc(typeof x === "object" ? x.label : x) + '</span>').join("") + '</div>' : "–";
+// Long lists show the first few items; the rest open on tap.
+const chipsMore = (arr, n) => !arr || arr.length <= n ? chips(arr) : chips(arr.slice(0, n)) + '<details class="more"><summary>' + t("+ još ") + (arr.length - n) + '</summary>' + chips(arr.slice(n)) + '</details>';
+const rows = (pairs) => '<table>' + pairs.filter((p) => p).map(([k, v]) => '<tr><td>' + k + '</td><td>' + (v ?? "–") + '</td></tr>').join("") + '</table>';
+const LVL = { "kritično": [t("KRITIČNO"), "kriticno"], upozorenje: [t("UPOZORENJE"), "upozorenje"], info: ["INFO", "info"], ok: [t("U REDU"), "ok"] };
+const GRADE = { A: "#5cc895", B: "#9bd36a", C: "#e8c25a", D: "#f29a5f", F: "#f2735f" };
+const SUM = { vlasnik: "Vlasnik", oib: "OIB", registrar: "Registrar", starost_domene: "Starost domene", web_od: "Web postoji od",
+  hosting: "Hosting", lokacija_servera: "Lokacija servera", dns: "DNS", email: "E-mail usluga", ssl: "SSL", platforma: "Platforma", poddomene: "Poddomene" };
+
+const TITLES = { who: "Tko stoji iza", domain: "Domena", mail: "E-mail", cert: "SSL certifikat", subs: "Poddomene", host: "Server i hosting", web: "Web stranica", lists: "Crne liste" };
+const wait = (title) => '<h2>' + t(title) + '</h2><div class="wait"><span class="dot"></span>' + t("Provjeravam…") + '</div>';
+
+// Lighthouse (PageSpeed Insights): only on request, per strategy; the server needs lh_ticket from /api/server.
+let lh = { domain: null, ticket: null, active: null, runs: {} };
+const LH_COLOR = (n) => n == null ? "var(--mute)" : n >= 90 ? "#5cc895" : n >= 50 ? "#e8c25a" : "#f2735f";
+function lhHtml() {
+  const run = lh.active && lh.runs[lh.active];
+  let h = '<p class="sm">' + t("Lighthouse je Googleov test brzine, pristupačnosti, dobrih praksi i SEO-a. Pokreće se samo na Vaš zahtjev i traje do jedne minute.") + '</p>' +
+    '<div class="lhbtns">' + [["mobile", "MOBITEL"], ["desktop", "RAČUNALO"]].map(([k, label]) =>
+      '<button type="button" data-lh="' + k + '"' + (lh.active === k ? ' class="on"' : '') + '>' + t(label) + '</button>').join("") + '</div>';
+  if (!run) return h;
+  if (run.state === "run") return h + '<div class="wait"><span class="dot"></span>' + t("Google testira stranicu… (do jedne minute)") + '</div>';
+  if (run.state === "err") return h + '<div class="err" style="margin-top:0">' + esc(run.error) + '</div>';
+  const d = run.data;
+  h += '<div class="lhscores">' + Object.values(d.scores).map((c) =>
+    '<div class="lhs"><div class="ring" style="color:' + LH_COLOR(c.score) + ';border-color:' + LH_COLOR(c.score) + '">' + (c.score ?? "–") + '</div><div>' + esc(c.title) + '</div></div>').join("") + '</div>';
+  h += rows(d.metrics.map((m) => [esc(m.title), '<span style="color:' + LH_COLOR(m.score == null ? null : m.score * 100) + '">' + esc(m.value) + '</span>']));
+  if (d.opportunities.length) h += '<p class="sm" style="margin-top:14px">' + t("Što bi najviše ubrzalo stranicu") + ':</p><ul class="lhlist">' +
+    d.opportunities.map((o) => '<li>' + esc(o.title) + (o.value ? ' <span>· ' + esc(o.value) + '</span>' : '') + '</li>').join("") + '</ul>';
+  return h + '<p class="sm" style="margin-top:12px"><a href="' + esc(d.report_url) + '" target="_blank" rel="noopener">' + t("Cijeli izvještaj na PageSpeed Insights") + ' →</a></p>';
+}
+const lhUpdate = () => { const el = document.getElementById("lhbox"); if (el) el.innerHTML = lhHtml(); };
+async function lhRun(strategy) {
+  lh.active = strategy;
+  const me = lh, cur = lh.runs[strategy];
+  if (cur && cur.state !== "err") return lhUpdate();
+  lh.runs[strategy] = { state: "run" }; lhUpdate();
+  try {
+    const r = await fetch("/api/lighthouse?domena=" + encodeURIComponent(me.domain) + "&strategy=" + strategy + "&lang=" + LANG, { headers: { "x-ticket": me.ticket || "" } });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || t("Greška ") + r.status);
+    me.runs[strategy] = { state: "done", data: j };
+  } catch (err) { me.runs[strategy] = { state: "err", error: err.message }; }
+  if (me === lh) lhUpdate();
+}
+
+function render(j, pending = new Set()) {
+  const busy = (...k) => k.some((x) => pending.has(x));
+  const s = j.sazetak, sig = j.sigurnost;
+  if (s.registrirana === false) return '<div class="head"><div><div class="dom">' + esc(j.domain) + '</div><div class="sub">' + t("Domena nije registrirana.") + '</div></div></div>';
+  const id = j.web?.identity || {}, reg = j.registry || {}, dns = j.dns || {}, es = dns.email_security || {}, cert = j.cert || {}, web = j.web || {}, rep = j.reputation || {};
+  const crit = j.nalazi.filter((n) => n.razina === "kritično").length, warn = j.nalazi.filter((n) => n.razina === "upozorenje").length;
+  const done = 5 - pending.size;
+  let h = pending.size
+    ? '<div class="head"><div class="badge" style="background:#ffffff0d;color:var(--mute);border:1px solid var(--line)"><b>…</b><small>' + done + '/5</small></div>' +
+      '<div><div class="dom">' + esc(j.domain) + '</div><div class="sub">' + t("Provjera je u tijeku. Ocjena slijedi kad stignu svi podaci.") + '</div></div></div>'
+    : '<div class="head"><div class="badge" style="background:' + GRADE[sig.ocjena] + '22;color:' + GRADE[sig.ocjena] + ';border:1px solid ' + GRADE[sig.ocjena] + '"><b>' + sig.ocjena + '</b><small>' + sig.bodovi + '/100</small></div>' +
+      '<div><div class="dom">' + esc(j.domain) + '</div><div class="sub">' + (crit ? count(crit, "crit") + ' · ' : '') + count(warn, "warn") + t(' · provjereno za ') + (j.took_ms / 1000).toFixed(1).replace(".", LANG === "en" ? "." : ",") + ' s</div></div></div>';
+
+  if (!pending.size) {
+    const at = new Date(j.checked_at).toLocaleString(LANG === "en" ? "en-GB" : "hr-HR", { dateStyle: "short", timeStyle: "short" });
+    h += '<p class="disc">' + (LANG === "en"
+      ? "Checked " + esc(at) + ". The grade is worked out automatically from public sources at the time of the check. It is not a certificate or an expert opinion and may contain mistakes. Something wrong? Write to <a href='mailto:__CONTACT_EMAIL__'>__CONTACT_EMAIL__</a>."
+      : "Provjereno " + esc(at) + ". Ocjena je automatski izračun iz javnih izvora u trenutku provjere. Nije certifikat ni stručno mišljenje i može sadržavati pogreške. Nešto nije točno? Javite nam na <a href='mailto:__CONTACT_EMAIL__'>__CONTACT_EMAIL__</a>.") + '</p>';
+  }
+  h += '<!--JUMP--><h2>' + t("Sažetak") + '</h2><div class="grid">';
+  for (const [k, label] of Object.entries(SUM)) if (s[k]) h += '<div class="tile"><div class="k">' + t(label) + '</div><div class="v">' + esc(tv(s[k])) + '</div></div>';
+  h += '</div>';
+
+  h += '<h2>' + t("Nalazi") + '</h2>' + (pending.size ? '<div class="wait"><span class="dot"></span>' + t("Nalazi se dopunjuju dok provjera traje.") + '</div>' : '') + j.nalazi.map((n) => '<div class="f"><span class="lvl l-' + LVL[n.razina][1] + '">' + LVL[n.razina][0] + '</span><div><div class="area">' + esc(n.podrucje) + '</div>' + esc(n.tekst) + '</div></div>').join("");
+  if (!pending.size && sig?.odbitci) {
+    const o = sig.odbitci, en = LANG === "en";
+    const parts = [o.kriticno && "−" + o.kriticno + (en ? " critical" : " kritično"), o.upozorenja && "−" + o.upozorenja + (en ? " warnings" : " upozorenja"), o.info && "−" + o.info + (en ? " recommendations" : " preporuke")].filter(Boolean);
+    h += '<p class="note">' + (en
+      ? "How the grade works: start at 100. Each critical finding −30 (and the grade is at most D, two or more mean F), each warning −10, each INFO recommendation −2 (at most −15 together). A 90+, B 75+, C 60+, D 40+. "
+      : "Kako računamo ocjenu: kreće se od 100. Svaki kritičan nalaz −30 (i ocjena je najviše D, a dva ili više znače F), svako upozorenje −10, svaka INFO preporuka −2 (ukupno najviše −15). A od 90, B od 75, C od 60, D od 40. ")
+      + (parts.length ? (en ? "Here: " : "Ovdje: ") + parts.join(", ") + " = " + Math.max(0, 100 - o.kriticno - o.upozorenja - o.info) + (Math.max(0, 100 - o.kriticno - o.upozorenja - o.info) > sig.bodovi ? (en ? ", capped at " : ", ograničeno na ") + sig.bodovi + (en ? " because of the critical finding" : " zbog kritičnog nalaza") : "") + "." : (en ? "Here: nothing to deduct." : "Ovdje nema odbitaka.")) + '</p>';
+  }
+
+  h += busy("server") ? wait(TITLES.who) : '<h2>' + t("Tko stoji iza") + '</h2>' + rows([
+    [t("Tvrtka (sa stranice)"), esc(id.company_name)],
+    [t("OIB"), id.oib ? esc(id.oib) + ' · <a href="https://sudreg.pravosudje.hr/" target="_blank" rel="noopener">' + t("Sudski registar") + '</a>' : null],
+    [t("Adresa"), esc(id.address)],
+    [t("Banka"), id.banks?.length ? esc(id.banks.join(", ")) : null],
+    [t("Vlasnik (registar)"), reg.registrant?.organization ? esc(reg.registrant.organization) : reg.registrant?.hidden ? t("skriven (GDPR)") : "–"],
+    [t("Država vlasnika"), esc(reg.registrant?.country)],
+    [t("E-mail adrese"), id.contacts_hidden ? '<span style="color:var(--mute)">' + t("skriveno na zahtjev vlasnika domene") + '</span>' : chips(id.emails)],
+    [t("Telefoni"), id.contacts_hidden ? '<span style="color:var(--mute)">' + t("skriveno na zahtjev vlasnika domene") + '</span>' : chips(id.phones)],
+    [t("Društvene mreže"), id.contacts_hidden ? '<span style="color:var(--mute)">' + t("skriveno na zahtjev vlasnika domene") + '</span>' : id.socials?.length ? id.socials.map((x) => '<a href="' + esc(x.url) + '" target="_blank" rel="noopener nofollow">' + esc(x.network) + '</a>').join(" · ") : "–"],
+  ]);
+
+  h += busy("server", "dns") ? wait(TITLES.domain) : '<h2>' + t("Domena") + '</h2>' + rows([
+    [t("Registrar"), esc(reg.registrar)], [t("Registrirana"), date(reg.created)], [t("Istječe"), date(reg.expires)],
+    [t("Nameserveri"), chips(reg.nameservers?.length ? reg.nameservers : dns.ns)], [t("DNSSEC"), yn(dns.dnssec?.signed, t("uključen"), t("nije uključen"))],
+    [t("CAA (tko smije izdati SSL)"), dns.caa?.present ? chips(dns.caa.allowed_issuers) : '<span class="no">' + t("nema") + '</span>'],
+    [t("Web arhiva"), j.history?.first_seen ? t("od ") + date(j.history.first_seen) + ' · <a href="' + esc(j.history.archive_url) + '" target="_blank" rel="noopener">Wayback Machine</a>' : t("nema snimki")],
+    [t("Povezani servisi (verifikacije)"), chips(dns.verified_services)],
+  ]);
+
+  h += busy("dns") ? wait(TITLES.mail) : '<h2>' + t("E-mail") + '</h2>' + rows([
+    [t("Pružatelj"), esc(tv(dns.email_provider))], [t("MX"), chips(dns.mx)], [t("Smiju slati u ime domene (SPF)"), chips(dns.spf_senders)],
+    [t("SPF"), es.spf ? '<span class="mono">' + esc(es.spf) + '</span>' : '<span class="no">' + t("nema") + '</span>'],
+    [t("DMARC"), es.dmarc ? '<span class="mono">' + esc(es.dmarc) + '</span>' : '<span class="no">' + t("nema") + '</span>'],
+    [t("DKIM"), es.dkim_selectors_found?.length ? chips(es.dkim_selectors_found) : t("nije pronađen među uobičajenim nazivima")],
+    [t("MTA-STS"), es.mta_sts ? esc(tv(es.mta_sts)) : t("nema")], [t("TLS-RPT"), yn(es.tls_rpt)], [t("BIMI (logo u inboxu)"), es.bimi ? '<span class="yes">' + t("da") + '</span>' : t("nema")],
+  ]);
+
+  const c = cert.current;
+  h += busy("cert") ? wait(TITLES.cert) : '<h2>' + t("SSL certifikat") + '</h2>' + rows([
+    [t("Izdavatelj"), esc(c?.issuer)], [t("Vrijedi do"), c ? date(c.valid_to) + t(' (još ') + c.days_left + t(' dana)') : "–"],
+    [t("Protokol"), c?.protocol ? esc(c.protocol) : busy("server") ? t("provjeravam…") : "–"], [t("Wildcard certifikat"), yn(cert.wildcard)],
+  ]);
+
+  // Subdomains: from CT logs, checked in DNS. Sensitive ones (dev, admin, remote access) are listed first.
+  const sd = j.subdomains || {};
+  const KIND = { dev: "razvoj/test", admin: "administracija", remote: "udaljeni pristup", mail: "E-mail" };
+  const subRow = (s) => '<tr><td class="sn">' + (s.live ? '<a href="https://' + esc(s.name) + '" target="_blank" rel="noopener nofollow">' + esc(s.name) + '</a>' : esc(s.name)) + '</td><td>' +
+    '<div class="chips">' + (s.kind ? '<span class="chip' + (s.kind !== "mail" && s.live ? ' bad' : '') + '">' + t(KIND[s.kind]) + '</span>' : '') +
+    (s.live === true ? '<span class="chip on">' + t("aktivna") + '</span>' : s.live === false ? '<span class="chip off">' + t("ne postoji u DNS-u") + '</span>' : '') + '</div>' +
+    (s.cname || s.ips?.length ? '<div class="sm mono">→ ' + esc(s.cname || s.ips.join(", ")) + '</div>' : '') +
+    (s.cert_until ? '<div class="sm">' + t("certifikat do ") + date(s.cert_until) + '</div>' : '') + '</td></tr>';
+  const SHOW = 15, list = sd.list || [];
+  h += busy("cert", "subs") ? wait(TITLES.subs) : '<h2>' + t("Poddomene") + '</h2>' + (sd.error ? '<p class="sm">' + t("Poddomene nisu provjerene: ") + esc(tv(sd.error)) + '</p>'
+    : !list.length ? '<p class="sm">' + t("Nema poddomena u CT logovima.") + '</p>'
+    : '<p class="sm">' + count(sd.total, "sub") + t(" u CT logovima certifikata") + t(" · aktivno ") + sd.live_count + t(" od ") + sd.checked + t(" provjerenih") + '.' +
+      (list.some((s) => s.live && s.kind && s.kind !== "mail") ? ' ' + t("Crveno označene vode na razvoj, administraciju ili udaljeni pristup i vrijedi provjeriti jesu li zaštićene.") : '') + '</p>' +
+      '<table class="subs">' + list.slice(0, SHOW).map(subRow).join("") + '</table>' +
+      (list.length > SHOW ? '<details class="more"><summary>' + t("+ još ") + (list.length - SHOW) + '</summary><table class="subs">' + list.slice(SHOW).map(subRow).join("") + '</table></details>' : ''));
+
+  h += busy("hosting") ? wait(TITLES.host) : '<h2>' + t("Server i hosting") + '</h2>' + (j.hosting || []).map((x) => rows([
+    [t("IP adresa"), '<span class="mono">' + esc(x.ip) + '</span>'], [t("Mreža"), esc(x.as_name || x.network_owner)], [t("ASN"), esc(x.asn)], [t("Država"), esc(x.country)],
+    [t("CDN"), x.cdn ? esc(x.cdn) + t(' (stvarni server je skriven)') : t("ne")],
+    !x.cdn && !x.shodan_checked ? [t("Otvoreni portovi (Shodan)"), '<span style="color:var(--mute)">' + t("nije provjereno (izvor nije dostupan ili ga blokira preglednik)") + '</span>'] : null,
+    x.ports ? [t("Otvoreni portovi (Shodan)"), chips(x.ports.map((p) => ({ label: p.port + (p.service ? " " + p.service : ""), risky: p.risky })), (p) => p.risky)] : null,
+    x.known_cve_count != null ? [t("Poznate ranjivosti (CVE)"), x.known_cve_count ? '<span class="no">' + x.known_cve_count + '</span>' : '<span class="yes">0</span>'] : null,
+    x.same_ip ? [t("Drugih domena na istom IP-u"), x.same_ip.count != null ? x.same_ip.count + (x.same_ip.domains?.length ? '<br>' + chipsMore(x.same_ip.domains, 10) : '') : esc(tv(x.same_ip.note) || "–")] : null,
+  ])).join('<div style="height:10px"></div>');
+
+  const sh = web.security_headers;
+  h += busy("server") ? wait(TITLES.web) : web.reachable === false ? '<h2>' + t("Web stranica") + '</h2>' + rows([[t("Dostupnost"), '<span class="no">' + t("stranica se nije otvorila s našeg servera") + '</span>'], [t("Detalji"), (web.errors || []).map((e) => esc(tv(e))).join("<br>") || "–"]]) : '<h2>' + t("Web stranica") + '</h2>' + rows([
+    [t("Naslov"), esc(web.title)], [t("Konačna adresa"), esc(web.final_url)], [t("Vrijeme odziva"), web.response_ms ? web.response_ms + ' ms' : "–"],
+    [t("HTTPS preusmjeravanje"), yn(sh?.https_redirect)],
+    [t("Sigurnosna zaglavlja"), sh ? '<b>' + sh.grade + '</b> · ' + sh.checks.map((x) => (x.ok ? '<span class="yes">✓</span> ' : '<span class="no">✗</span> ') + esc(x.name)).join(" &nbsp; ") : "–"],
+    [t("Tehnologije"), chips((web.technologies || []).map((t) => t.name))],
+    [t("Verzije"), (web.version_checks || []).length ? web.version_checks.map((v) => esc(v.software + " " + v.version + " · " + tv(v.status))).join("<br>") : "–"],
+  ]);
+
+  const src = rep.sources || {};
+  const st = (x) => !x ? "–" : !x.checked ? '<span style="color:var(--mute)">' + esc(tv(x.note || x.error) || t("nije provjereno")) + '</span>' : (x.listed || x.domain_listed) ? '<span class="no">' + t("NA LISTI") + '</span>' : '<span class="yes">' + t("čisto") + '</span>';
+  h += busy("server") ? wait(TITLES.lists) : '<h2>' + t("Crne liste") + '</h2>' + rows([
+    [t("Phishing Army (PhishTank, OpenPhish, CERT.PL…)"), st(src.phishing_army)], [t("Google Safe Browsing"), st(src.google_safe_browsing)],
+    [t("URLhaus (malware)"), st(src.urlhaus)], [t("Spamhaus"), st(src.spamhaus)],
+  ]);
+
+  h += busy("server") ? '' : '<h2>Lighthouse</h2><div id="lhbox">' + lhHtml() + '</div>';
+
+  h += '<div class="cta"><b>' + t("Želite da netko ovo pogleda umjesto Vas?") + '</b><div style="color:var(--mute);margin-top:6px">' + t("Gintech postavlja e-mail zaštitu, SSL, sigurnosna zaglavlja i održava servere. Javite se i pogledat ćemo nalaze zajedno.") + '</div><a class="btn" href="https://gintech.hr/kontakt" target="_blank" rel="noopener">' + t("JAVITE SE GINTECHU") + '</a></div>';
+  // Give each section an anchor and list them in the sticky jump bar.
+  const SHORT = { [t("Tko stoji iza")]: t("Tko"), [t("SSL certifikat")]: "SSL", [t("Server i hosting")]: "Server", [t("Web stranica")]: "Web" };
+  const links = [], T_FIND = t("Nalazi");
+  h = h.replace(new RegExp("<h2>([^<]+)</h2>", "g"), (m, title) => {
+    const id = "s-" + (links.length + 1);
+    const label = (SHORT[title] || title) + (title === T_FIND && (crit + warn) ? " · " + (crit + warn) : "");
+    links.push('<a href="#' + id + '"' + (title === T_FIND && crit ? ' class="bad"' : '') + '>' + esc(label) + '</a>');
+    return '<h2 id="' + id + '">' + title + '</h2>';
+  });
+  h = h.replace("<!--JUMP-->", '<nav class="jump" aria-label="' + t("Sekcije") + '">' + links.join("") + '</nav>');
+  if (!pending.size) h += '<details><summary>' + t("Svi podaci (JSON)") + '</summary><pre>' + esc(JSON.stringify(j, null, 2)) + '</pre></details>';
+  return h;
+}
+
+const f = document.getElementById("f"), d = document.getElementById("d"), b = document.getElementById("b"), out = document.getElementById("out");
+const q = new URLSearchParams(location.search).get("domena"); if (q) { d.value = q; setTimeout(() => f.requestSubmit(), 0); }
+let run = 0;
+
+// Language switch: keeps the domain being checked. An explicit ?lang= stays in the address.
+const FORCED = new URLSearchParams(location.search).has("lang");
+const langLink = () => {
+  const other = LANG === "en" ? "hr" : "en";
+  const dom = new URLSearchParams(location.search).get("domena");
+  const a = document.getElementById("lang");
+  a.href = "?" + (dom ? "domena=" + encodeURIComponent(dom) + "&" : "") + "lang=" + other;
+  a.textContent = other === "en" ? "English" : "Hrvatski";
+  a.hreflang = other;
+};
+langLink();
+
+// Jump bar: scroll to the section without adding "#s-3" to the address people share.
+out.addEventListener("click", (e) => {
+  const lb = e.target.closest("[data-lh]");
+  if (lb) return lhRun(lb.dataset.lh);
+  const a = e.target.closest(".jump a");
+  if (!a) return;
+  e.preventDefault();
+  document.querySelector(a.getAttribute("href"))?.scrollIntoView({ behavior: "smooth", block: "start" });
+});
+
+async function getJson(path, domain, headers = {}) {
+  const r = await fetch(path + "?domena=" + encodeURIComponent(domain) + "&lang=" + LANG, { headers });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || t("Greška ") + r.status);
+  return j;
+}
+
+// Cloudflare Turnstile: usually invisible; shows a checkbox only when Cloudflare is unsure.
+const SITEKEY = "__TURNSTILE_SITEKEY__";
+const tsReady = SITEKEY ? new Promise((ok) => {
+  window.onTurnstile = ok;
+  const sc = document.createElement("script");
+  sc.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=onTurnstile";
+  sc.async = true; document.head.appendChild(sc);
+}) : null;
+let tsId = null, tsWait = null;
+async function humanToken() {
+  if (!SITEKEY) return "";
+  await tsReady;
+  return new Promise((resolve, reject) => {
+    tsWait = { resolve, reject };
+    const opts = { sitekey: SITEKEY, action: "provjera", execution: "execute", appearance: "interaction-only", size: "flexible",
+      // When Cloudflare wants a click, bring the box into view (on phones it can sit below the fold).
+      "before-interactive-callback": () => requestAnimationFrame(() => document.getElementById("ts").scrollIntoView({ block: "center", behavior: "smooth" })),
+      callback: (t) => tsWait && tsWait.resolve(t),
+      "error-callback": () => tsWait && tsWait.reject(new Error(t("Provjera da niste robot nije uspjela. Osvježite stranicu."))) };
+    if (tsId === null) tsId = window.turnstile.render("#ts", opts); else window.turnstile.reset(tsId);
+    window.turnstile.execute(tsId);
+  });
+}
+
+f.addEventListener("submit", (e) => {
+  e.preventDefault(); if (!d.value.trim()) return;
+  d.blur(); // close the phone keyboard so it doesn't cover the Turnstile box or the results
+  let domain;
+  try { domain = normalizeDomain(d.value); } catch (err) { out.innerHTML = '<div class="err">' + esc(t(err.message)) + '</div>'; return; }
+  const me = ++run, started = Date.now();
+  lh = { domain, ticket: null, active: null, runs: {} };
+  const parts = {}, pending = new Set(["server", "dns", "cert", "hosting", "subs"]);
+  let fallback = false;
+  history.replaceState(null, "", "?domena=" + encodeURIComponent(domain) + (FORCED ? "&lang=" + LANG : ""));
+  langLink();
+  d.blur(); // closes the phone keyboard so the results are visible
+  b.disabled = true; b.textContent = t("PROVJERAVAM…");
+  const show = () => {
+    if (me !== run) return;
+    const j = assemble(domain, parts, started, LANG);
+    out.innerHTML = render(j, j.sazetak.registrirana === false ? new Set() : pending);
+    if (!pending.size || j.sazetak.registrirana === false) { b.disabled = false; b.textContent = t("PROVJERI"); }
+  };
+  const fill = (key, value) => { if (me !== run) return; parts[key] = value; pending.delete(key); show(); };
+  show();
+
+  // /api/start checks Turnstile and counts the check once; its tickets let the page fetch the
+  // server part and the CORS part in parallel.
+  const startP = humanToken().then((tok) => getJson("/api/start", domain, { "x-turnstile": tok }));
+  // Server: registry/WHOIS, the site itself, live TLS, Wayback, blocklists.
+  const serverP = startP.then((s) => getJson("/api/server", domain, { "x-ticket": s.server_ticket }));
+  serverP.then((j) => { if (me !== run) return; const { cors_ticket, lh_ticket, ...rest } = j; lh.ticket = lh_ticket; Object.assign(parts, rest); pending.delete("server"); show(); })
+    .catch((err) => { if (me !== run) return; run++; pending.clear(); b.disabled = false; b.textContent = t("PROVJERI"); out.innerHTML = '<div class="err">' + esc(err.message) + '</div>'; });
+
+  // DNS, CT logs, IP owner, Shodan, HackerTarget. If DNS over HTTPS is blocked in this browser, the
+  // server does all of them (/api/cors).
+  const ticketP = startP.then((s) => s.cors_ticket);
+  const corsOnServer = () => ticketP.then((tk) => getJson("/api/cors", domain, { "x-ticket": tk }))
+    .then((j) => { fill("cert", j.cert); fill("hosting", j.hosting); fill("subs", j.subs); fill("dns", j.dns); })
+    .catch((err) => { fill("cert", { error: err.message }); fill("hosting", []); fill("subs", { error: err.message }); fill("dns", { error: err.message }); });
+  if (!BROWSER_CHECKS) {
+    // Certificates and hosting from the server; DNS and the subdomain lookups here, from Cloudflare's resolver.
+    const netP = ticketP.then((tk) => getJson("/api/net", domain, { "x-ticket": tk }));
+    netP.then((j) => { if (!fallback) { fill("cert", j.cert); fill("hosting", j.hosting); } })
+      .catch((err) => { if (!fallback) { fill("cert", { error: err.message }); fill("hosting", []); } });
+    const p = dnsParts(domain, netP.then((j) => j.cert, (err) => ({ error: err.message })));
+    p.dns.then((x) => {
+      if (!x.error) return fill("dns", x);
+      fallback = true;
+      corsOnServer();
+    });
+    p.subs.then((x) => p.dns.then((d) => { if (!d.error && !fallback) fill("subs", x); }));
+    return;
+  }
+  const c = corsParts(domain);
+  c.dns.then((x) => {
+    if (!x.error) return fill("dns", x);
+    fallback = true;
+    corsOnServer();
+  });
+  c.cert.then((x) => { if (!fallback) fill("cert", x); });
+  c.subs.then((x) => { if (!fallback) fill("subs", x); });
+  c.hosting.then((x) => { if (!fallback) fill("hosting", x); });
+});
+</script>
+</body>
+</html>`;
+
+// English version of the static text (the script translates the rest from LANG).
+const STATIC_EN = [
+  ['<html lang="hr">', '<html lang="en">'],
+  ["<title>Tko stoji iza domene? | Gintech</title>", "<title>Who is behind a domain? | Gintech</title>"],
+  ['content="Besplatna provjera domene: vlasnik, OIB, hosting, e-mail, SSL, sigurnost i crne liste."',
+    'content="Free domain check: owner, company, hosting, email, SSL, security and blocklists."'],
+  ["<h1>Tko stoji iza <span>domene?</span></h1>", "<h1>Who is behind <span>a domain?</span></h1>"],
+  ["Saznajte tko stoji iza web stranice i može li joj se vjerovati.", "Find out who is behind a website and whether you can trust it."],
+  ['placeholder="npr. primjer.hr"', 'placeholder="e.g. example.com"'],
+  ['<button id="b">PROVJERI</button>', '<button id="b">CHECK</button>'],
+];
+
+// The note under the form says which outside services see the visitor's IP address, which depends on
+// where the CORS checks run (BROWSER_CHECKS).
+const NOTE = {
+  hr: "Podaci su iz javnih izvora: RDAP/WHOIS, DNS, CT logovi certifikata, regionalni internetski registri, Shodan InternetDB, Wayback Machine, javne crne liste i sama web stranica. Osobni podaci vlasnika su po GDPR-u u pravilu skriveni. Vidimo koje se domene provjeravaju, ali ne pratimo tko ih provjerava. ",
+  en: "Data comes from public sources: RDAP/WHOIS, DNS, certificate CT logs, regional internet registries, Shodan InternetDB, Wayback Machine, public blocklists and the website itself. Owners' personal data is usually hidden under the GDPR. We can see which domains are checked, but we do not track who checks them. ",
+  hr_server: "DNS zapise Vaš preglednik dohvaća preko Cloudflareova DNS resolvera (Cloudflare i inače poslužuje ovaj alat). Sve ostale izvore poziva naš server, pa oni ne vide Vašu IP adresu.",
+  en_server: "Your browser looks up DNS records through Cloudflare's DNS resolver (Cloudflare also hosts this tool). Our server calls all the other sources, so they do not see your IP address.",
+  hr_browser: "Dio provjera (DNS, certifikati, vlasnik IP adrese i otvoreni portovi) Vaš preglednik radi izravno, pa ti servisi vide Vašu IP adresu: Cloudflare DNS, Certspotter, regionalni internetski registri, Shodan i HackerTarget.",
+  en_browser: "Some checks (DNS, certificates, IP owner and open ports) run directly in your browser, so those services see your IP address: Cloudflare DNS, Certspotter, regional internet registries, Shodan and HackerTarget.",
+};
+
+export function pageFor(lang, siteKey = "", { browserChecks = false } = {}) {
+  const en = lang === "en";
+  const note = NOTE[lang] + NOTE[lang + (browserChecks ? "_browser" : "_server")] +
+    (en ? ' <a href="' + OPERATOR.privacy_en + '" target="_blank" rel="noopener">Privacy</a> · <a href="/terms?lang=en">Terms of use</a>'
+      : ' <a href="' + OPERATOR.privacy_hr + '" target="_blank" rel="noopener">Privatnost</a> · <a href="/uvjeti">Uvjeti korištenja</a>');
+  let html = PAGE.replace("__TURNSTILE_SITEKEY__", siteKey).replace('"__LANG__"', JSON.stringify(lang))
+    .replace('"__BROWSER_CHECKS__"', JSON.stringify(Boolean(browserChecks)))
+    .replace("__NOTE__", note).replace("__FOOTER__", footerHtml(lang)).replace("__FOOTER_CSS__", FOOTER_CSS)
+    .split("__CONTACT_EMAIL__").join(OPERATOR.email);
+  if (lang === "en") for (const [hr, en] of STATIC_EN) {
+    if (!html.includes(hr)) throw new Error("page.js: missing text for English: " + hr.slice(0, 40));
+    html = html.replace(hr, en);
+  }
+  return html;
+}

@@ -1,0 +1,61 @@
+name = "domene"
+main = "src/worker.js"
+compatibility_date = "2026-12-01"
+
+# Public address. Cloudflare creates the DNS record and certificate on deploy (gintech.hr is on Cloudflare).
+routes = [{ pattern = "domene.gintech.hr", custom_domain = true }]
+
+# Errors and console output in the Cloudflare dashboard. Per-request (invocation) logs are off: they
+# would record every visitor's IP address and the domain they checked (see /privatnost).
+[observability]
+enabled = true
+
+  [observability.logs]
+  invocation_logs = false
+
+# Browser modules (lib, netguard, dnsinfo, hosting, certs, parts, report) are served from src as
+# static assets; src/.assetsignore keeps everything else out.
+[assets]
+directory = "./src"
+binding = "ASSETS"
+
+[vars]
+# Public Turnstile site key (Cloudflare dashboard → Turnstile). Secrets go in with
+# `npx wrangler secret put`: TURNSTILE_SECRET, TICKET_SECRET, API_KEYS, PSI_KEY (Google API key for Lighthouse,
+# restricted to the PageSpeed Insights API).
+TURNSTILE_SITE_KEY = "0x4AAAAAAFPZbpUkQb7fiwjk" # same widget as the gintech.hr contact form (action "provjera" here, "contact" there)
+LIMIT_PER_DAY = "100"
+# Pages that may send Turnstile tokens to this Worker (no localhost in production).
+TURNSTILE_HOSTNAMES = "domene.gintech.hr"
+# Domains whose owners objected: the tool hides the emails, phones and profiles scraped from their site.
+# Comma separated; a domain covers its subdomains. Redeploy after a change.
+OPTOUT_DOMAINS = ""
+# "1": the visitor's browser calls DNS over HTTPS, Certspotter, the RIRs, Shodan and HackerTarget itself
+# (spreads those services' free limits over visitors, but they see the visitor's IP; the privacy notice
+# on gintech.hr/privatnost#alat-domene does NOT change with it: update it first). Empty: the server does them.
+BROWSER_CHECKS = ""
+# Optional secret IP_SALT (`npx wrangler secret put IP_SALT`) keys the hash the limits count instead of IPs;
+# without it TICKET_SECRET is used.
+
+# Per-minute limit per IP (or per API key).
+[[ratelimits]]
+name = "RL_MINUTE"
+namespace_id = "1001"
+
+  [ratelimits.simple]
+  limit = 10
+  period = 60
+
+# Daily limit per IP (LIMIT_PER_DAY).
+# All visitors together: at most 30 checks a minute per Cloudflare location.
+[[ratelimits]]
+name = "RL_GLOBAL"
+namespace_id = "1002"
+
+  [ratelimits.simple]
+  limit = 30
+  period = 60
+
+[[kv_namespaces]]
+binding = "LIMITS"
+id = "da1a919f5cbb44bb9abd8cd1bf651fd3"

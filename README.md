@@ -1,0 +1,187 @@
+# Who is behind a domain? (Tko stoji iza domene?)
+
+Enter a domain and the tool checks public sources and returns a structured report: a summary, a security grade from A to F,
+findings ranked by severity, and all the raw data as JSON and as a web page. It runs at [domene.gintech.hr](https://domene.gintech.hr).
+
+The current version is 1.0.0. [CHANGELOG.md](CHANGELOG.md) lists the changes.
+
+## What it checks
+
+| Area | Data | Source |
+|---|---|---|
+| Domain | registrar, dates, owner (if public), DNSSEC | RDAP; WHOIS for .hr (whois.dns.hr) |
+| Who is behind it | company name, OIB (validated by its check digit), address, emails, phones, social profiles | home page + contact/imprint/about pages, JSON-LD |
+| Email | provider, SPF, DMARC, DKIM, MTA-STS, TLS-RPT, BIMI, who may send on the domain's behalf | DNS |
+| DNS | name servers, CAA, DNSSEC, service verifications (Google, Meta, Microsoft…) | DNS over HTTPS |
+| SSL | issuer, expiry, protocol, wildcard, every subdomain in the CT logs | live TLS connection (Node), Certspotter |
+| Server | ASN, network owner, country, CDN, open ports, number of known CVEs, other domains on the same IP | Team Cymru, RIR RDAP, Shodan InternetDB, HackerTarget |
+| Website | technologies (CMS, analytics, chat, payments, cookies…), outdated WordPress/PHP/jQuery, security headers, HTTPS redirect | the site itself, api.wordpress.org, endoflife.date |
+| History | first and last snapshot of the site | Wayback Machine |
+| Reputation | phishing and malware lists | Phishing Army (always); Google Safe Browsing, URLhaus, Spamhaus (optional) |
+
+## Running it
+
+```powershell
+node cli.js example.com
+```
+
+```powershell
+node server.js
+```
+
+The web interface is at http://localhost:8787. The CLI calls the lookup code directly instead of the API, so it needs no key. `node cli.js --version` prints the version.
+
+## Language
+
+Visitors from Croatia, Bosnia and Herzegovina, Montenegro and Serbia (Cloudflare `cf.country`) get the page in Croatian, as does anyone whose browser lists Croatian, Bosnian, Serbian or Montenegrin first. Everyone else gets English. `?lang=hr` or `?lang=en` overrides this, and the button at the top right switches language. Findings, the summary and error messages follow the page's language. `/api` answers in Croatian unless you add `&lang=en`.
+
+## Where each check runs
+
+The page splits the work so that outside services never see the visitor's IP address.
+
+The browser only does DNS lookups: the domain's records, and which subdomains from the CT logs still exist. It sends them only to Cloudflare's resolver (`cloudflare-dns.com`, `1.1.1.1`). A check takes 50 to 90 of these lookups, more than the 50 outgoing requests a Worker may make per request on the free plan.
+
+The server does everything else:
+
+- `/api/server` runs WHOIS (.hr), the analysis of the site itself, the live TLS check, Wayback and the blocklists. The keys for those services stay on the server.
+- `/api/net` asks Certspotter, the IP owner's registry (RIR RDAP, Team Cymru), Shodan InternetDB and HackerTarget, in 7 to 15 outgoing requests.
+
+`BROWSER_CHECKS = "1"` switches back to the old split, where the browser calls Certspotter, the registries, Shodan, HackerTarget and Google DNS itself. Each visitor then uses their own share of those services' limits, but the services see the visitor's IP address, and Shodan, SSLMate and HackerTarget have no confirmed legal basis for transfers from the EU. The note on the page changes with the setting; the privacy notice on gintech.hr does not. Before turning it on, redo the legitimate interest assessment and update that section.
+
+| Route | Returns | Who may call it |
+|---|---|---|
+| `/api/start?domena=x` | only the `server_ticket` and `cors_ticket`; the per-minute, daily and global limits are counted here | passed Turnstile (`x-turnstile` header) or an API key |
+| `/api/server?domena=x` | the server part, called by the page | `server_ticket` (3 minutes, that domain only) or an API key |
+| `/api/net?domena=x` | certificates and hosting, called by the page | `cors_ticket` or an API key |
+| `/api/cors?domena=x` | the whole CORS part on the server; the page uses it when DNS over HTTPS is blocked in the browser | `cors_ticket` or an API key |
+| `/api?domena=x` | the full report (the server does everything), for outside use; no phone numbers or personal email addresses | API key only (`x-api-key` header) |
+| `/uvjeti`, `/terms` | terms of use (HR / EN, `?lang=` switches language) | anyone |
+| `/privatnost`, `/privacy` | 301 to the operator's privacy notice (`privacy_hr` / `privacy_en` in `src/operator.js`) | anyone |
+| `/m/<module>.js` | modules for the browser (`lib`, `netguard`, `dnsinfo`, `hosting`, `certs`, `subdomains`, `parts`, `report`) | anyone |
+
+Each section appears as soon as its data arrives, and the grade appears once every part is in. The server and the browser use the same code (`src/report.js`) to work out the grade and findings.
+
+## Abuse protection
+
+The routes and protections are in `src/app.js`, which the Node server and the Worker share.
+
+- Each IP address gets 10 checks a minute and 100 a day (`LIMIT_PER_MINUTE`, `LIMIT_PER_DAY`). An API key has the same limits, counted per key. Over the limit, the API returns 429 with `Retry-After`.
+- IPv6 addresses are counted per /64 block, so moving to another address in the same block does not reset the limits.
+- `RL_GLOBAL` caps all visitors together at 30 checks a minute per Cloudflare location, so many different addresses still cannot use the tool to flood WHOIS servers and the other sources.
+- Calls made with a ticket count towards the per-minute limit, so a ticket is not a free pass for its 3 minutes.
+- If KV fails, for example when the daily write quota runs out, checks carry on under the per-minute limits and the tool stays up.
+- Cloudflare Turnstile checks that the visitor is not a bot and is usually invisible. It is on when `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET` are set.
+- `API_KEYS` holds the API keys, separated by commas, each at least 16 characters long. Without it, `/api` is off.
+- The API sends no CORS headers, so other sites cannot call it from their pages.
+- Results are cached for 15 minutes per domain. `GINTECH.hr`, `www.gintech.hr` and the same address with extra parameters all hit the same entry.
+- To prevent SSRF, the server opens only http and https on ports 80 and 443 and refuses private and reserved addresses (127.x, 10.x, 172.16–31.x, 192.168.x, 169.254.x and their IPv6 equivalents). It checks again on every redirect and, in the Node version, at connect time, which also stops DNS rebinding.
+- The server reads at most 600 KB of a site and then cuts the download off.
+- The page is served with CSP, `X-Frame-Options`, `nosniff` and HSTS.
+
+To test Turnstile locally, use the `domene-zastita` configuration in `.claude/launch.json`. It uses Cloudflare's test keys, which always pass.
+
+Behind a reverse proxy such as nginx, start the Node server with `TRUST_PROXY=1`. Otherwise every visitor shares the proxy's IP address and its limits.
+
+## Data protection (GDPR)
+
+The privacy notice for the tool on domene.gintech.hr is section 6 of [gintech.hr/privatnost](https://gintech.hr/privatnost#alat-domene) ([English](https://gintech.hr/privacy#alat-domene)). The footer and terms of use are in `src/legal.js`, and the privacy measures are in `src/privacy.js` and `src/app.js`.
+
+- The limits count an HMAC of the IP address (IPv6 per /64), keyed with the `IP_SALT` secret (or `TICKET_SECRET`) and the date, and never store the address itself. API keys are stored the same way.
+- Per-request Cloudflare logs are off (`[observability.logs] invocation_logs = false`), so only errors are kept.
+- When a domain owner objects, add the domain to `OPTOUT_DOMAINS` in `wrangler.toml` and deploy. The tool then hides email addresses, phone numbers and profiles for that domain and its subdomains. The name, OIB and address stay, because the law requires businesses to publish them.
+- `/api` returns only generic email addresses (info@, kontakt@…) and no phone numbers, and adds a `contacts_limited` field.
+- Next to the grade, the page shows the date and time of the check and says the grade is an automated assessment, not a certificate, and may contain mistakes. The JSON's `napomena` field says the same.
+
+If you change what the tool collects, where checks run or how long anything is kept, update the privacy notice as well.
+
+## Running your own copy
+
+`src/operator.js` holds the operator's details: business name, address, registration numbers, contact email, phone, and the links to the business details and the privacy notice. The footer, the terms of use and the note next to the grade all read from it. The published code ships it with placeholders; put your own details there.
+
+Also change the terms of use in `src/legal.js`, the contact addresses in `NAPOMENA` and `NOTE_EN` in `src/report.js`, and the `UA` string in `src/lib.js`, which the tool sends to every site it checks. Write your own privacy notice and point `privacy_hr` and `privacy_en` at it. You are then the data controller for your copy.
+
+## Optional free keys
+
+Set these as environment variables locally, or as Worker secrets (`npx wrangler secret put NAME`):
+
+- `GSB_API_KEY` for Google Safe Browsing (Google Cloud console, free)
+- `ABUSECH_AUTH_KEY` for the URLhaus malware database (https://auth.abuse.ch/, free)
+
+Spamhaus only answers through a DNS resolver that is not public, such as your ISP's. It refuses queries over 1.1.1.1 or 8.8.8.8, and the tool reports that.
+
+## Deploying to Cloudflare
+
+1. Create a Turnstile widget in the Cloudflare dashboard (Turnstile → Add widget, with the tool's domain). You get a site key and a secret.
+2. Put the site key in `wrangler.toml` (`TURNSTILE_SITE_KEY`) and set the secrets:
+
+```powershell
+npx wrangler secret put TURNSTILE_SECRET
+```
+
+```powershell
+npx wrangler secret put TICKET_SECRET
+```
+
+```powershell
+npx wrangler secret put API_KEYS
+```
+
+```powershell
+npx wrangler secret put IP_SALT
+```
+
+3. For the daily limit, create a KV namespace and put its id in `wrangler.toml` (`kv_namespaces`):
+
+```powershell
+npx wrangler kv namespace create LIMITS
+```
+
+4. Try it locally, then deploy:
+
+```powershell
+npx wrangler dev
+```
+
+```powershell
+npm run deploy
+```
+
+`npm run deploy` checks that `src/version.js` matches `package.json` and then runs `wrangler deploy`.
+
+The Worker (`src/worker.js`) uses Cloudflare's rate limiting (`RL_MINUTE` in `wrangler.toml`) for the per-minute limit and KV for the daily one. It cannot open a live TLS connection, so it reads the certificate from the CT logs.
+
+## Versioning
+
+Version numbers follow [Semantic Versioning](https://semver.org/). A change that breaks the `/api` JSON or the CLI output is a major release; new checks, findings or fields are a minor release; fixes and wording are a patch.
+
+`package.json` holds the version, and `src/version.js` holds a copy for the Worker. The version appears in the page footer, in the `x-tool-version` header of every response, as `tool_version` in `/api`, and in `node cli.js --version`.
+
+To release:
+
+1. Move the entries under Unreleased in [CHANGELOG.md](CHANGELOG.md) to a new version heading and commit.
+2. Bump the version. This updates `package.json`, `package-lock.json` and `src/version.js`, commits, and tags `vX.Y.Z`:
+
+```powershell
+npm version minor
+```
+
+3. Push the commit and the tag, then deploy:
+
+```powershell
+git push --follow-tags
+```
+
+```powershell
+npm run deploy
+```
+
+## Limitations
+
+- The GDPR keeps domain owners' personal data out of WHOIS for .hr and most .com domains, which is why the tool looks for the company and OIB on the site itself.
+- Behind Cloudflare and similar CDNs, the real server, its ports and the other domains on its IP are hidden.
+- HackerTarget (domains on the same IP) and Certspotter have free daily limits.
+- The Worker's daily limit is approximate, because KV takes a few seconds to sync.
+
+## Licence
+
+The source code is under the [MIT License](LICENSE). The licence does not cover the Gintech name and logo (`assets/gintech-logo.png` and the copy embedded in `src/page.js`) or the legal texts in `src/legal.js`; see [NOTICE](NOTICE). All rights reserved.

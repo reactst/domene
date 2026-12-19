@@ -1,0 +1,31 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "domene", "runtimeExecutable": "node", "runtimeArgs": ["server.js"], "port": 8787 },
+    {
+      "name": "domene-zastita",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["server.js"],
+      "port": 8788,
+      "env": {
+        "PORT": "8788",
+        "TURNSTILE_SITE_KEY": "1x00000000000000000000AA",
+        "TURNSTILE_SECRET": "1x0000000000000000000000000000000AA",
+        "TURNSTILE_HOSTNAMES": "example.com"
+      }
+    },
+    {
+      "name": "domene-klik",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["server.js"],
+      "port": 8795,
+      "env": {
+        "PORT": "8795",
+        "TURNSTILE_SITE_KEY": "3x00000000000000000000FF",
+        "TURNSTILE_SECRET": "1x0000000000000000000000000000000AA",
+        "TURNSTILE_HOSTNAMES": "example.com"
+      }
+    },
+    { "name": "domene-wrangler", "runtimeExecutable": "npx", "runtimeArgs": ["wrangler", "dev", "--port", "8789"], "port": 8789 }
+  ]
+}

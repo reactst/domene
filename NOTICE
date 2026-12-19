@@ -1,0 +1,12 @@
+Tko stoji iza domene? (domene.gintech.hr)
+Copyright (c) 2026 Gintech
+
+The MIT License in LICENSE covers the source code only. It does not cover the
+following, and all rights to them are reserved:
+
+- the Gintech name and logo (assets/gintech-logo.png and the copy embedded in
+  src/page.js);
+- the terms of use in src/legal.js.
+
+If you run your own copy, replace them with your own and put your details in
+src/operator.js (see "Running your own copy" in README.md).

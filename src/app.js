@@ -1,0 +1,293 @@
+// HTTP layer shared by the Node server and the Cloudflare Worker (Web Request → Response).
+//
+//   GET /                      the page
+//   GET /uvjeti, /terms        terms of use;  GET /privatnost, /privacy  redirect to the notice on gintech.hr
+//   GET /api/start?domena=x    starts a check from the page: needs Turnstile (if configured), counts the
+//                              per-minute and daily limits once, and returns the tickets for the two calls below
+//   GET /api/server?domena=x   checks a browser cannot do; needs the server_ticket from /api/start or an API key
+//   GET /api/net?domena=x      certificates, IP owner, Shodan, HackerTarget (the page does the DNS itself);
+//                              needs the cors_ticket from /api/start or an API key
+//   GET /api/cors?domena=x     all CORS checks on the server (when DNS over HTTPS is blocked in the browser);
+//                              needs the cors_ticket from /api/start (or /api/server) or an API key
+//   GET /api/lighthouse?domena=x&strategy=mobile|desktop
+//                              Lighthouse via PageSpeed Insights, on request; needs the lh_ticket from /api/server
+//   GET /api?domena=x          full report; needs an API key
+//   GET /m/<module>.js         browser modules
+//
+// Abuse protection: per-IP (or per-key) limits per minute and per day, a 15-minute cache keyed by the
+// normalized domain, no CORS headers (other sites cannot call the API from their pages).
+// Data protection: limits count a keyed hash of the IP (rotated daily), never the IP itself; contacts
+// are limited in /api and removed for opted-out domains (privacy.js).
+import { lookup, serverPart, corsPart, netPart, normalizeDomain } from "./lookup.js";
+import { pageFor } from "./page.js";
+import { BROWSER_MODULES } from "./modules.js";
+import { lighthouse } from "./lighthouse.js";
+import { termsPage, OPERATOR } from "./legal.js";
+import { VERSION } from "./version.js";
+import { parseOptOut, isOptedOut, protectContacts } from "./privacy.js";
+
+const CACHE_SECONDS = 900;
+const TICKET_SECONDS = 180;
+// Lighthouse is started by a click, often minutes after the check, and its result changes slowly.
+const LH_TICKET_SECONDS = 900;
+const LH_CACHE_SECONDS = 3600;
+// The Turnstile widget is shared with the gintech.hr contact form; each form tags its tokens with an
+// action, so a token solved on the contact form is not accepted here (and the other way round).
+const TURNSTILE_ACTION = "provjera";
+
+// Sent with every response (the version header too, so a deploy can be checked with one request).
+const SECURITY_HEADERS = {
+  "x-tool-version": VERSION,
+  "x-content-type-options": "nosniff",
+  "referrer-policy": "strict-origin-when-cross-origin",
+  "x-frame-options": "DENY",
+  "strict-transport-security": "max-age=31536000",
+  "permissions-policy": "camera=(), microphone=(), geolocation=()",
+};
+const PAGE_CSP = [
+  "default-src 'self'", "script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com",
+  "frame-src https://challenges.cloudflare.com", "connect-src 'self' https:", "img-src 'self' data:",
+  "style-src 'self' 'unsafe-inline'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'",
+].join("; ");
+
+// Croatian for visitors from Croatia, Bosnia and Herzegovina, Montenegro and Serbia, or whose browser's
+// first language is Croatian, Bosnian, Serbian or Montenegrin; English for everyone else.
+// ?lang=hr / ?lang=en overrides both.
+const HR_COUNTRIES = new Set(["HR", "BA", "ME", "RS"]);
+const HR_LANGS = new Set(["hr", "bs", "sr", "cnr", "sh"]);
+export function pickLang(request) {
+  const forced = new URL(request.url).searchParams.get("lang");
+  if (forced === "hr" || forced === "en") return forced;
+  const country = request.cf?.country || request.headers.get("cf-ipcountry");
+  if (country && HR_COUNTRIES.has(country.toUpperCase())) return "hr";
+  const first = (request.headers.get("accept-language") || "").split(",")[0].trim().split(/[-;_]/)[0].toLowerCase();
+  return HR_LANGS.has(first) ? "hr" : "en";
+}
+
+const MSG = {
+  get: ["Dopušten je samo GET.", "Only GET is allowed."],
+  key: ["Potreban je ispravan API ključ (zaglavlje x-api-key).", "A valid API key is required (x-api-key header)."],
+  off: ["Javni API je isključen.", "The public API is turned off."],
+  ticket: ["Zahtjev nije došao sa stranice alata. Pokrenite provjeru ponovno.", "The request did not come from the tool's page. Please run the check again."],
+  human: ["Provjera da niste robot nije uspjela. Osvježite stranicu i pokušajte ponovno.", "The check that you are not a robot failed. Please reload the page and try again."],
+  day: ["Dosegnuli ste dnevni broj provjera. Pokušajte sutra ili nam se javite na gintech.hr/kontakt.", "You have reached the daily number of checks. Please try again tomorrow or contact us at gintech.hr/kontakt."],
+  minute: ["Previše provjera u kratkom vremenu. Pričekajte minutu.", "Too many checks in a short time. Please wait a minute."],
+  lh_quota: ["Lighthouse je trenutno nedostupan (potrošena je kvota Googleovog API-ja). Pokušajte kasnije.", "Lighthouse is unavailable right now (the Google API quota is used up). Please try later."],
+  lh_load: ["Google nije uspio učitati stranicu za Lighthouse.", "Google could not load the page for Lighthouse."],
+  lh_fail: ["Lighthouse provjera nije uspjela. Pokušajte ponovno.", "The Lighthouse check failed. Please try again."],
+  busy: ["Alat je trenutno preopterećen. Pokušajte ponovno za minutu.", "The tool is busy right now. Please try again in a minute."],
+  "Upišite domenu.": ["Upišite domenu.", "Enter a domain."],
+  "Neispravna domena.": ["Neispravna domena.", "Invalid domain."],
+};
+const msg = (key, lang) => (MSG[key] || [key, key])[lang === "en" ? 1 : 0];
+
+const json = (body, status = 200, extra = {}) => new Response(JSON.stringify(body, null, 2), {
+  status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...SECURITY_HEADERS, ...extra },
+});
+
+// ---------- tickets: /api/server hands one out so the page may call /api/cors for that domain ----------
+const enc = new TextEncoder();
+const b64url = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+async function hmac(secret, text) {
+  const key = await crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return b64url(await crypto.subtle.sign("HMAC", key, enc.encode(text)));
+}
+async function makeTicket(secret, domain, seconds = TICKET_SECONDS) {
+  const exp = Math.floor(Date.now() / 1000) + seconds;
+  return `${exp}.${await hmac(secret, `${domain}|${exp}`)}`;
+}
+async function checkTicket(secret, domain, ticket) {
+  const [exp, sig] = String(ticket || "").split(".");
+  if (!exp || !sig || Number(exp) < Date.now() / 1000) return false;
+  return (await hmac(secret, `${domain}|${exp}`)) === sig;
+}
+
+// Who the limits count. An IPv6 user usually holds a whole /64 (billions of addresses), so IPv6 is
+// counted per /64 and rotating addresses inside it does not reset the limits.
+export function limitKey(ip) {
+  if (!ip.includes(":")) return ip;
+  let parts = ip.split("%")[0].toLowerCase().split(":");
+  const gap = parts.indexOf("");
+  if (gap !== -1) {
+    const head = parts.slice(0, gap).filter(Boolean), tail = parts.slice(gap).filter(Boolean);
+    parts = [...head, ...Array(Math.max(0, 8 - head.length - tail.length)).fill("0"), ...tail];
+  }
+  return parts.slice(0, 4).map((x) => x.replace(/^0+(?=.)/, "")).join(":") + "::/64";
+}
+
+// The limiter and its storage (KV, rate-limit binding) see only this tag: an HMAC of the /64 or IPv4
+// address with a secret and the UTC date. It still tells visitors apart for the day, but the address
+// cannot be read back from it and the same visitor cannot be linked across days.
+export async function ipTag(secret, ip) {
+  return (await hmac(secret, `${new Date().toISOString().slice(0, 10)}|${limitKey(ip)}`)).slice(0, 22);
+}
+
+// ---------- Cloudflare Turnstile ("are you human") ----------
+// Fails closed: no token, no secret, no approved hostnames, a network error or any mismatch → refused.
+// TURNSTILE_HOSTNAMES lists the page hostnames tokens may come from (production: domene.gintech.hr).
+async function turnstileOk(secret, hostnames, token, ip) {
+  if (!secret || hostnames.size === 0 || typeof token !== "string" || token.length === 0 || token.length > 2048) return false;
+  const body = new URLSearchParams({ secret, response: token });
+  if (ip && ip !== "?") body.set("remoteip", ip);
+  let j;
+  try {
+    const r = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+      method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body, signal: AbortSignal.timeout(10000),
+    });
+    if (!r.ok) return false;
+    j = await r.json();
+  } catch { return false; }
+  // Cloudflare's public test keys answer without an action; real keys always return one.
+  const actionOk = j.action === TURNSTILE_ACTION || (j.action == null && j.metadata?.result_with_testing_key === true);
+  return j.success === true && actionOk && hostnames.has(j.hostname);
+}
+
+const ROUTES = {
+  "/api/start": { fn: null, auth: "human" },
+  "/api/server": { fn: serverPart, auth: "srv" },
+  "/api/cors": { fn: corsPart, auth: "ticket" },
+  "/api/net": { fn: netPart, auth: "ticket", counter: "n" },
+  "/api/lighthouse": { fn: lighthouse, auth: "lh" },
+  "/api": { fn: lookup, auth: "key" },
+};
+
+/**
+ * @param o.env            settings: API_KEYS (comma separated), TURNSTILE_SITE_KEY, TURNSTILE_SECRET, TICKET_SECRET,
+ *                         IP_SALT (secret for ipTag; defaults to the ticket secret), OPTOUT_DOMAINS (comma separated),
+ *                         BROWSER_CHECKS ("1": the visitor's browser calls the CORS sources itself)
+ * @param o.lookupOpts     runtime pieces for lookup (whois, tls, ...)
+ * @param o.limiter        async (key) → { ok, retryAfter, reason }
+ * @param o.cache          { get(key) → object|null, put(key, object, seconds) }
+ * @param o.readModule     async (name) → Response with the module source
+ */
+export function createApp({ env = {}, lookupOpts = {}, limiter, cache, readModule }) {
+  const apiKeys = String(env.API_KEYS || "").split(",").map((k) => k.trim()).filter((k) => k.length >= 16);
+  const ticketSecret = env.TICKET_SECRET || env.TURNSTILE_SECRET || crypto.randomUUID() + crypto.randomUUID();
+  const siteKey = String(env.TURNSTILE_SITE_KEY || "").replace(/[^\w-]/g, "");
+  const tsHostnames = new Set(String(env.TURNSTILE_HOSTNAMES || "").split(",").map((h) => h.trim().toLowerCase()).filter(Boolean));
+  // With a site key the page asks for Turnstile, so the server insists on it too, even if the
+  // secret is missing (then every check is refused instead of silently letting bots through).
+  const needHuman = Boolean(siteKey || env.TURNSTILE_SECRET);
+  const browserChecks = env.BROWSER_CHECKS === "1";
+  const pages = { hr: pageFor("hr", siteKey, { browserChecks }), en: pageFor("en", siteKey, { browserChecks }) };
+  const terms = { hr: termsPage("hr"), en: termsPage("en") };
+  const ipSalt = env.IP_SALT || ticketSecret;
+  const optOut = parseOptOut(env.OPTOUT_DOMAINS);
+
+  return async function handle(request, { ip = "?", waitUntil = () => {} } = {}) {
+    const url = new URL(request.url);
+    const lang = pickLang(request);
+    if (request.method !== "GET" && request.method !== "HEAD") return json({ error: msg("get", lang) }, 405, { allow: "GET" });
+
+    if (url.pathname === "/" || url.pathname === "/index.html") {
+      return new Response(pages[lang], { headers: {
+        "content-type": "text/html; charset=utf-8", "content-language": lang, vary: "accept-language",
+        "cache-control": "private, no-cache", // the language depends on the visitor's country too
+        "content-security-policy": PAGE_CSP, ...SECURITY_HEADERS } });
+    }
+    // The privacy notice is on gintech.hr; the old addresses here send people there.
+    if (url.pathname === "/privatnost" || url.pathname === "/privacy") {
+      const forced = url.searchParams.get("lang");
+      const en = forced ? forced === "en" : url.pathname === "/privacy";
+      return new Response(null, { status: 301, headers: { location: en ? OPERATOR.privacy_en : OPERATOR.privacy_hr, ...SECURITY_HEADERS } });
+    }
+    if (url.pathname === "/uvjeti" || url.pathname === "/terms") {
+      // /terms defaults to English, /uvjeti to Croatian; ?lang= overrides.
+      const forced = url.searchParams.get("lang");
+      const l = forced === "hr" || forced === "en" ? forced : url.pathname === "/terms" ? "en" : "hr";
+      return new Response(terms[l], { headers: {
+        "content-type": "text/html; charset=utf-8", "content-language": l, "cache-control": "public, max-age=3600",
+        "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+        ...SECURITY_HEADERS } });
+    }
+    const mod = url.pathname.match(/^\/m\/([a-z]+)\.js$/)?.[1];
+    if (mod && BROWSER_MODULES.includes(mod)) return readModule(mod);
+
+    const route = ROUTES[url.pathname];
+    if (!route) return new Response("Not found", { status: 404, headers: SECURITY_HEADERS });
+
+    let domain;
+    try { domain = normalizeDomain(url.searchParams.get("domena") || url.searchParams.get("domain")); } catch (e) { return json({ error: msg(e.message, lang) }, 400); }
+
+    // Who is asking: a key holder, a human that passed Turnstile, or the page holding a ticket.
+    const key = request.headers.get("x-api-key") || "";
+    const hasKey = apiKeys.length > 0 && apiKeys.includes(key);
+    if (!hasKey) {
+      if (route.auth === "key") return json({ error: msg(apiKeys.length ? "key" : "off", lang) }, 401);
+      if (route.auth === "srv" && !(await checkTicket(ticketSecret, "srv|" + domain, request.headers.get("x-ticket")))) {
+        return json({ error: msg("ticket", lang) }, 403);
+      }
+      if (route.auth === "ticket" && !(await checkTicket(ticketSecret, domain, request.headers.get("x-ticket")))) {
+        return json({ error: msg("ticket", lang) }, 403);
+      }
+      if (route.auth === "lh" && !(await checkTicket(ticketSecret, "lh|" + domain, request.headers.get("x-ticket")))) {
+        return json({ error: msg("ticket", lang) }, 403);
+      }
+      if (route.auth === "human" && needHuman && !(await turnstileOk(env.TURNSTILE_SECRET, tsHostnames, request.headers.get("x-turnstile"), ip))) {
+        return json({ error: msg("human", lang) }, 403);
+      }
+    }
+
+    // Limits. A ticket call belongs to a check that /api/start already counted, so it only counts
+    // per minute (a ticket stays valid for 3 minutes and must not be a free pass for that long);
+    // server and CORS tickets have separate counters so one check uses one slot in each.
+    // Lighthouse runs have their own counters (per minute and per day), apart from the checks.
+    const ticketCall = (route.auth === "ticket" || route.auth === "srv") && !hasKey;
+    const lhCall = route.auth === "lh";
+    const prefix = route.counter || (route.auth === "srv" ? "s" : route.auth === "ticket" ? "t" : "ip");
+    const who = (lhCall ? "lh:" : "") + (hasKey ? `key:${await hmac(ipSalt, key)}` : `${prefix}:${await ipTag(ipSalt, ip)}`);
+    const lim = await limiter(who, { daily: !ticketCall, global: !ticketCall && !lhCall });
+    if (!lim.ok) {
+      const m = lim.reason === "dan" ? "day" : lim.reason === "zauzeto" ? "busy" : "minute";
+      return json({ error: msg(m, lang) }, 429, { "retry-after": String(lim.retryAfter || 60) });
+    }
+
+    if (url.pathname === "/api/start") {
+      return json({ server_ticket: await makeTicket(ticketSecret, "srv|" + domain), cors_ticket: await makeTicket(ticketSecret, domain) });
+    }
+
+    // Same domain → same cached answer, whatever the spelling of the request.
+    const apiLang = url.searchParams.get("lang") === "en" ? "en" : "hr";
+    const strategy = url.searchParams.get("strategy") === "desktop" ? "desktop" : "mobile";
+    const cacheKey = `${url.pathname}|${domain}` + (url.pathname === "/api" ? `|${apiLang}` : lhCall ? `|${strategy}|${apiLang}` : "");
+    let body = await cache.get(cacheKey);
+    if (!body) {
+      try {
+        body = await route.fn(domain, { ...lookupOpts, lang: apiLang, strategy });
+        body = protectContacts(body, { optedOut: isOptedOut(optOut, domain), api: url.pathname === "/api" });
+      } catch (e) {
+        return json({ error: msg(e.message || "Greška", lang) }, lhCall ? 502 : 400);
+      }
+      waitUntil(cache.put(cacheKey, body, lhCall ? LH_CACHE_SECONDS : CACHE_SECONDS));
+    }
+    if (url.pathname === "/api") body = { tool_version: VERSION, ...body };
+    if (url.pathname === "/api/server") body = { ...body,
+      cors_ticket: await makeTicket(ticketSecret, domain), lh_ticket: await makeTicket(ticketSecret, "lh|" + domain, LH_TICKET_SECONDS) };
+    return json(body, 200);
+  };
+}
+
+// ---------- in-memory limiter and cache (Node; also the Worker's fallback) ----------
+export function memoryLimiter({ perMinute = 10, perDay = 100 } = {}) {
+  const hits = new Map(); // key → { minute: [timestamps], day, dayStart }
+  return async (key, { daily = true } = {}) => {
+    const now = Date.now();
+    if (hits.size > 50000) hits.clear();
+    const h = hits.get(key) || { minute: [], day: 0, dayStart: now };
+    if (now - h.dayStart > 864e5) { h.day = 0; h.dayStart = now; }
+    h.minute = h.minute.filter((t) => now - t < 60000);
+    hits.set(key, h);
+    if (daily && h.day >= perDay) return { ok: false, reason: "dan", retryAfter: Math.ceil((h.dayStart + 864e5 - now) / 1000) };
+    if (h.minute.length >= perMinute) return { ok: false, reason: "minuta", retryAfter: Math.ceil((h.minute[0] + 60000 - now) / 1000) };
+    h.minute.push(now); h.day++;
+    return { ok: true };
+  };
+}
+
+export function memoryCache(max = 500) {
+  const m = new Map();
+  return {
+    async get(k) { const e = m.get(k); if (!e) return null; if (e.exp < Date.now()) { m.delete(k); return null; } return e.v; },
+    async put(k, v, seconds) { if (m.size >= max) m.delete(m.keys().next().value); m.set(k, { v, exp: Date.now() + seconds * 1000 }); },
+  };
+}

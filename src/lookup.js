@@ -1,0 +1,60 @@
+// "Tko stoji iza domene": queries public sources and returns one structured report.
+// Runs in Node 18+ and in Cloudflare Workers; runtime-specific pieces (WHOIS, live TLS, system DNS)
+// are passed in by the caller.
+//
+// The work is split in two:
+//   serverPart: sources a browser cannot reach (WHOIS port 43, the target site itself, live TLS,
+//               Wayback, blocklists, anything that needs an API key);
+//   corsParts (parts.js): sources that allow CORS, which the web page runs in the visitor's browser.
+// lookup() runs both on the server and is what the JSON API and the CLI return.
+import { makeDns, safe } from "./lib.js";
+import { registryReport } from "./registry.js";
+import { liveCert, historyReport, certReport } from "./certs.js";
+import { ipReport } from "./hosting.js";
+import { reputationReport } from "./reputation.js";
+import { webReport } from "./web.js";
+import { corsParts } from "./parts.js";
+import { normalizeDomain, assemble } from "./report.js";
+
+export { normalizeDomain };
+const DEFAULT_DOH = "https://cloudflare-dns.com/dns-query";
+
+export async function serverPart(input, opts = {}) {
+  const { whois, tls, resolve4, env = {}, dohUrl = DEFAULT_DOH } = opts;
+  const domain = normalizeDomain(input);
+  const dns = makeDns(dohUrl);
+  const [registry, web, history, live, a] = await Promise.all([
+    safe(registryReport(domain, { whois })), safe(webReport(domain)), safe(historyReport(domain)),
+    tls ? tls(domain).catch(() => null) : null, dns.q(domain, "A"),
+  ]);
+  if (registry?.registered === false) return { domain, registry };
+  // Blocklists also check the site's IPs, so the server resolves them itself.
+  const reputation = await safe(reputationReport(domain, [...new Set(a)].slice(0, 3), { env, resolve4 }));
+  return { domain, registry, web, history, cert_live: liveCert(live), reputation };
+}
+
+export async function corsPart(input, opts = {}) {
+  const domain = normalizeDomain(input);
+  const c = corsParts(domain, { dohUrl: opts.dohUrl || DEFAULT_DOH, reverseIp: opts.reverseIp ?? true });
+  const [dns, cert, hosting, subs] = await Promise.all([c.dns, c.cert, c.hosting, c.subs]);
+  return { domain, dns, cert, hosting, subs };
+}
+
+// The network part of the CORS checks without the DNS-heavy work (about 20 outside requests, well under a
+// Worker's subrequest limit): certificates from CT logs, and for the site's IPs the owner (RIR RDAP, Team
+// Cymru), Shodan InternetDB and HackerTarget. The page pairs it with dnsParts in the browser.
+export async function netPart(input, opts = {}) {
+  const domain = normalizeDomain(input);
+  const dns = makeDns(opts.dohUrl || DEFAULT_DOH);
+  const certP = safe(certReport(domain));
+  const ips = [...new Set(await dns.q(domain, "A"))].slice(0, 3);
+  const hosting = await Promise.all(ips.map((ip, i) => safe(ipReport(ip, { dns, withReverse: (opts.reverseIp ?? true) && i === 0 }))));
+  return { domain, cert: await certP, hosting };
+}
+
+export async function lookup(input, opts = {}) {
+  const started = Date.now();
+  const domain = normalizeDomain(input);
+  const [server, cors] = await Promise.all([serverPart(domain, opts), corsPart(domain, opts)]);
+  return assemble(domain, { ...cors, ...server }, started, opts.lang);
+}

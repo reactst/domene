@@ -1,0 +1,10 @@
+# Only the browser modules are served as static files (see modules.js); the Worker maps /m/x.js to /x.js.
+*
+!lib.js
+!netguard.js
+!dnsinfo.js
+!hosting.js
+!certs.js
+!subdomains.js
+!parts.js
+!report.js

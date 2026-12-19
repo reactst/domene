@@ -1,0 +1,48 @@
+# Changelog
+
+This file lists the changes to the tool, in the format of
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version numbers follow
+[Semantic Versioning](https://semver.org/): a change that breaks the `/api` JSON or the
+CLI output is a major release, new checks, findings, sections or API fields are a minor
+release, and fixes, wording and style changes are a patch.
+
+## [Unreleased]
+
+## [1.0.0] - 2026-12-19
+
+The first numbered release and the first one published as open source.
+
+### Checks
+- Domain: registrar, dates, owner (when public) and DNSSEC from RDAP, and from WHOIS for `.hr`.
+- Who is behind it: company or trade name, OIB (validated by its check digit), address, bank, emails, phones and social profiles from the site's home, contact, imprint and about pages and JSON-LD.
+- Email: provider, SPF, DMARC, DKIM, MTA-STS, TLS-RPT, BIMI and who may send for the domain.
+- DNS: name servers, CAA, DNSSEC and service verifications.
+- SSL: issuer, expiry, protocol and wildcard from a live TLS connection (Node) or the CT logs.
+- Subdomains from the CT logs, checked in DNS, with development, admin and remote-access names flagged.
+- Server: ASN, network owner, country, CDN, open ports, known CVEs and other domains on the same IP.
+- Website: technologies, outdated WordPress, PHP and jQuery, security headers and the HTTPS redirect.
+- History from the Wayback Machine, and phishing and malware blocklists.
+- Lighthouse through PageSpeed Insights, on request, for mobile and desktop.
+- A grade from A to F, with the scoring rules shown on the page, and findings ranked critical, warning, info and OK.
+
+### Interfaces
+- A web page in Croatian and English, picked by the visitor's country or browser language, that shows each section as it arrives.
+- JSON API at `/api` for API key holders, and a CLI (`node cli.js example.com`).
+- Runs as a Cloudflare Worker or a Node server from the same code.
+
+### Security and abuse protection
+- Cloudflare Turnstile, signed tickets that link the page's requests for 3 minutes, limits per visitor (10 a minute and 100 a day, IPv6 per /64) and a limit for all visitors together.
+- The server connects to checked sites only on ports 80 and 443 and never to private or reserved addresses. It checks again on every redirect and, in Node, at connect time.
+
+### Privacy
+- Rate limits count an HMAC of the IP address that changes daily, never the address itself. Per-request logs are off.
+- The visitor's browser only queries Cloudflare's DNS resolver. The server calls every other source.
+- Domain owners can opt out (`OPTOUT_DOMAINS`), and `/api` returns no phone numbers and only generic email addresses.
+- A footer, terms of use and a disclaimer next to the grade. The privacy notice is on gintech.hr.
+- Operator details live in `src/operator.js`, which the published code ships with placeholders.
+
+### Versioning
+- The version appears in the page footer, in the `x-tool-version` response header, as `tool_version` in `/api` and in `node cli.js --version`.
+
+[Unreleased]: https://github.com/reactst/domene/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/reactst/domene/releases/tag/v1.0.0

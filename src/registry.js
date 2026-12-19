@@ -1,0 +1,90 @@
+// Registry data: RDAP where the TLD has it, WHOIS (port 43) otherwise.
+import { fetchJson, collectEntities, vcardField } from "./lib.js";
+
+const WHOIS_SERVERS = { hr: "whois.dns.hr", ba: "whois.nic.ba", rs: "whois.rnids.rs", me: "whois.nic.me", si: "whois.register.si" };
+
+let bootstrap = null;
+async function rdapBase(tld) {
+  if (!bootstrap) bootstrap = await fetchJson("https://data.iana.org/rdap/dns.json");
+  const svc = bootstrap?.services.find((s) => s[0].includes(tld));
+  return svc ? svc[1][0].replace(/\/?$/, "/") : null;
+}
+
+function parseRdap(j) {
+  const ev = (a) => j.events?.find((e) => e.eventAction === a)?.eventDate || null;
+  const ents = collectEntities(j.entities);
+  const byRole = (r) => ents.find((e) => e.roles?.includes(r));
+  const registrar = byRole("registrar");
+  const registrant = byRole("registrant");
+  const regOrg = vcardField(registrant, "org") || vcardField(registrant, "fn");
+  const redacted = !regOrg || /redacted|privacy|withheld|data protected|not disclosed/i.test(regOrg);
+  const adr = registrant?.vcardArray?.[1]?.find((f) => f[0] === "adr");
+  const regCountry = adr ? (Array.isArray(adr[3]) ? adr[3][6] : null) || adr[1]?.cc || null : null;
+  return {
+    source: "RDAP",
+    registrar: vcardField(registrar, "fn"),
+    registrar_iana_id: registrar?.publicIds?.find((p) => /iana/i.test(p.type))?.identifier || null,
+    registrant: { organization: redacted ? null : regOrg, country: regCountry || null, hidden: redacted },
+    abuse_email: vcardField(byRole("abuse"), "email"),
+    created: ev("registration"), updated: ev("last changed"), expires: ev("expiration"),
+    status: j.status || [],
+    nameservers: (j.nameservers || []).map((n) => n.ldhName?.toLowerCase()).filter(Boolean),
+    dnssec_signed: j.secureDNS ? !!j.secureDNS.delegationSigned : null,
+  };
+}
+
+function parseWhois(text) {
+  const get = (re) => { const m = text.match(re); return m ? m[1].trim() : null; };
+  const all = (re) => [...text.matchAll(re)].map((m) => m[1].trim().toLowerCase());
+  const org = get(/^Registrant(?: Organi[sz]ation)?:\s*(.+)$/im);
+  const hidden = !org || /redacted|privacy/i.test(org);
+  return {
+    source: "WHOIS",
+    registrar: get(/^Registrar:\s*(.+)$/im),
+    registrar_iana_id: get(/^Registrar IANA ID:\s*(.+)$/im),
+    registrant: { organization: hidden ? null : org, country: get(/^Registrant Country:\s*(.+)$/im), hidden },
+    abuse_email: get(/^Registrar Abuse Contact Email:\s*(.+)$/im),
+    created: get(/^Creation Date:\s*(.+)$/im) || get(/^created:\s*(.+)$/im),
+    updated: get(/^Updated Date:\s*(.+)$/im) || get(/^changed:\s*(.+)$/im),
+    expires: get(/^(?:Registr(?:y|ar Registration) )?Expir\w* Date:\s*(.+)$/im) || get(/^expires?:\s*(.+)$/im),
+    status: all(/^(?:Domain )?Status:\s*(\S+)/gim),
+    nameservers: all(/^(?:Name Server|nserver):\s*(\S+)/gim),
+    dnssec_signed: /^DNSSEC:\s*signed/im.test(text) ? true : /^DNSSEC:\s*unsigned/im.test(text) ? false : null,
+  };
+}
+
+async function whoisServerFor(tld, whois) {
+  if (WHOIS_SERVERS[tld]) return WHOIS_SERVERS[tld];
+  const iana = await whois("whois.iana.org", tld);
+  return (iana.match(/^whois:\s*(\S+)/im) || [])[1] || null;
+}
+
+export async function registryReport(domain, { whois }) {
+  const tld = domain.split(".").pop();
+  const base = await rdapBase(tld);
+  if (base) {
+    const j = await fetchJson(`${base}domain/${domain}`);
+    if (j) {
+      const out = parseRdap(j);
+      // Thin registries (.com, .net) keep registrant data at the registrar's RDAP server.
+      const related = j.links?.find((l) => l.rel === "related" && /rdap/.test(l.type || l.href))?.href;
+      if (related && related !== `${base}domain/${domain}`) {
+        const r = await fetchJson(related);
+        if (r) {
+          const rr = parseRdap(r);
+          if (rr.registrant.organization || rr.registrant.country) out.registrant = rr.registrant;
+          out.abuse_email = out.abuse_email || rr.abuse_email;
+        }
+      }
+      return out;
+    }
+    // RDAP answered nothing: the domain is probably free. Confirm over WHOIS if we can.
+    if (!whois) return { registered: false, source: "RDAP" };
+  }
+  if (!whois) return { error: `Za .${tld} nema RDAP-a, a WHOIS nije dostupan.` };
+  const server = await whoisServerFor(tld, whois);
+  if (!server) return { error: `Nije pronađen WHOIS poslužitelj za .${tld}.` };
+  const text = await whois(server, domain);
+  if (/no match|not found|no entries found|no data found|status:\s*free/i.test(text)) return { registered: false, source: "WHOIS" };
+  return parseWhois(text);
+}

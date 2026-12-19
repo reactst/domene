@@ -1,0 +1,21 @@
+{
+  "name": "domene",
+  "version": "1.0.0",
+  "description": "Who is behind a domain? Checks public sources and reports owner, hosting, email, SSL and security (domene.gintech.hr).",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/reactst/domene.git"
+  },
+  "scripts": {
+    "lookup": "node cli.js",
+    "dev": "wrangler dev",
+    "deploy": "node scripts/sync-version.mjs --check && wrangler deploy",
+    "version": "node scripts/sync-version.mjs && git add src/version.js"
+  },
+  "devDependencies": {
+    "wrangler": "^4.174.0"
+  }
+}

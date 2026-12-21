@@ -14,10 +14,10 @@ The current version is 1.0.0. [CHANGELOG.md](CHANGELOG.md) lists the changes.
 | Email | provider, SPF, DMARC, DKIM, MTA-STS, TLS-RPT, BIMI, who may send on the domain's behalf | DNS |
 | DNS | name servers, CAA, DNSSEC, service verifications (Google, Meta, Microsoft…) | DNS over HTTPS |
 | SSL | issuer, expiry, protocol, wildcard, every subdomain in the CT logs | live TLS connection (Node), Certspotter |
-| Server | ASN, network owner, country, CDN, open ports, number of known CVEs, other domains on the same IP | Team Cymru, RIR RDAP, Shodan InternetDB, HackerTarget |
+| Server | ASN, network owner, country, CDN, open ports, number of known CVEs, other domains on the same IP | Team Cymru, RIR RDAP; Shodan InternetDB and HackerTarget only with `NONCOMMERCIAL_SOURCES` |
 | Website | technologies (CMS, analytics, chat, payments, cookies…), outdated WordPress/PHP/jQuery, security headers, HTTPS redirect | the site itself, api.wordpress.org, endoflife.date |
 | History | first and last snapshot of the site | Wayback Machine |
-| Reputation | phishing and malware lists | Phishing Army (always); Google Safe Browsing, URLhaus, Spamhaus (optional) |
+| Reputation | phishing and malware lists | Phishing Army, Spamhaus, Google Safe Browsing and URLhaus only with `NONCOMMERCIAL_SOURCES` |
 
 ## Running it
 
@@ -65,7 +65,7 @@ Each section appears as soon as its data arrives, and the grade appears once eve
 
 The routes and protections are in `src/app.js`, which the Node server and the Worker share.
 
-- Each IP address gets 10 checks a minute and 100 a day (`LIMIT_PER_MINUTE`, `LIMIT_PER_DAY`). An API key has the same limits, counted per key. Over the limit, the API returns 429 with `Retry-After`.
+- Each IP address gets 10 checks a minute and 100 a day (`LIMIT_PER_MINUTE`, `LIMIT_PER_DAY`). An API key has the same limits, counted per key. Over the limit, the API returns 429 with `Retry-After`. All visitors together get 30 checks a minute (`RL_GLOBAL` on the Worker, `LIMIT_GLOBAL_PER_MINUTE` on the Node server).
 - IPv6 addresses are counted per /64 block, so moving to another address in the same block does not reset the limits.
 - `RL_GLOBAL` caps all visitors together at 30 checks a minute per Cloudflare location, so many different addresses still cannot use the tool to flood WHOIS servers and the other sources.
 - Calls made with a ticket count towards the per-minute limit, so a ticket is not a free pass for its 3 minutes.
@@ -80,7 +80,7 @@ The routes and protections are in `src/app.js`, which the Node server and the Wo
 
 To test Turnstile locally, use the `domene-zastita` configuration in `.claude/launch.json`. It uses Cloudflare's test keys, which always pass.
 
-Behind a reverse proxy such as nginx, start the Node server with `TRUST_PROXY=1`. Otherwise every visitor shares the proxy's IP address and its limits.
+Behind a reverse proxy such as nginx, start the Node server with `TRUST_PROXY=1`. Otherwise every visitor shares the proxy's IP address and its limits. The server then takes the last address in `X-Forwarded-For`, the one the proxy added, so the proxy must append to that header (nginx: `$proxy_add_x_forwarded_for`). Without Turnstile keys the server logs a warning and anyone can start checks; set them before exposing it publicly.
 
 ## Data protection (GDPR)
 
@@ -106,6 +106,25 @@ Set these as environment variables locally, or as Worker secrets (`npx wrangler 
 
 - `GSB_API_KEY` for Google Safe Browsing (Google Cloud console, free)
 - `ABUSECH_AUTH_KEY` for the URLhaus malware database (https://auth.abuse.ch/, free)
+
+Both keys are used only together with `NONCOMMERCIAL_SOURCES = "1"` (next section).
+
+## Data sources and licences
+
+The free tiers of some sources allow only non-commercial use, so they are **off by default** in the code:
+
+| Source | Free tier | What is lost when off |
+|---|---|---|
+| Shodan InternetDB | free for non-commercial use | open ports, known CVEs, software on the server |
+| HackerTarget free API | free tier with a daily limit; commercial terms not confirmed | other domains on the same IP |
+| Phishing Army | licence not confirmed (believed to be CC BY-NC 4.0) | phishing blocklist |
+| Google Safe Browsing v4 | non-commercial use only; Google points commercial users to Web Risk | Google's malware and phishing list |
+| abuse.ch URLhaus | free under fair use; abuse.ch terms bar commercial use without a licence (Spamhaus) | malware URL database |
+| Spamhaus DBL/ZEN (DNS) | free only for low-volume, non-commercial use | Spamhaus domain and IP lists |
+
+`NONCOMMERCIAL_SOURCES = "1"` turns them on. The copy at domene.gintech.hr sets it in `wrangler.toml`: the tool is open source, free, and has no ads, paid plans or paid API. If you run your own copy, set it only if your use is non-commercial too, or once you hold a commercial licence or written permission from each provider (Shodan membership or API plan, Spamhaus/abuse.ch commercial API, Google Web Risk). The page then shows "off: the source is free for non-commercial use only" in place of those results.
+
+The other sources allow this use: RDAP and WHOIS of the registries (queried one domain at a time, on a user's request, without storing or bulk-collecting the data), DNS over HTTPS (Cloudflare), Certspotter (SSLMate free tier), Team Cymru and RIR RDAP, the Wayback Machine, endoflife.date, the WordPress.org API, IANA and Google PageSpeed Insights (with an API key). Check each provider's terms again before you change what the tool asks them, and whenever you add a source.
 
 Spamhaus only answers through a DNS resolver that is not public, such as your ISP's. It refuses queries over 1.1.1.1 or 8.8.8.8, and the tool reports that.
 

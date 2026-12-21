@@ -1,8 +1,10 @@
 // Reputation: phishing/malware blocklists.
-// Always on: Phishing Army (aggregates PhishTank, OpenPhish, CERT.PL, urlscan…).
-// Optional with free keys: Google Safe Browsing, abuse.ch URLhaus. Optional: Spamhaus DBL/ZEN through a
+// Phishing Army, Google Safe Browsing (v4) and abuse.ch URLhaus are free only for non-commercial use, so
+// they run only with NONCOMMERCIAL_SOURCES=1 (and, for the last two, their keys). So do the Spamhaus DNS
+// lists, whose free use is limited to low-volume, non-commercial queries. Optional: Spamhaus DBL/ZEN through a
 // non-public resolver (Spamhaus refuses queries that come through public DNS such as 1.1.1.1).
 import { fetchRaw, fetchJson } from "./lib.js";
+import { LICENCE_OFF } from "./hosting.js";
 
 let phishSet = null, phishLoaded = 0;
 async function phishingArmy() {
@@ -33,7 +35,7 @@ async function googleSafeBrowsing(domain, key) {
 
 async function urlhaus(domain, key) {
   const res = await fetchRaw("https://urlhaus-api.abuse.ch/v1/host/", {
-    method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", "Auth-Key": key }, body: `host=${domain}`,
+    method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", "Auth-Key": key }, body: `host=${encodeURIComponent(domain)}`,
   }).catch(() => null);
   if (!res?.ok) return { checked: false };
   const j = await res.json();
@@ -64,12 +66,13 @@ async function spamhaus(domain, ips, resolve4) {
   };
 }
 
-export async function reputationReport(domain, ips, { env = {}, resolve4 } = {}) {
+export async function reputationReport(domain, ips, { env = {}, resolve4, noncommercial = false } = {}) {
+  const off = { checked: false, note: LICENCE_OFF };
   const [pa, gsb, uh, sh] = await Promise.all([
-    phishingArmy().then((s) => ({ checked: true, listed: s.has(domain) || s.has(`www.${domain}`) })).catch((e) => ({ checked: false, error: e.message })),
-    env.GSB_API_KEY ? googleSafeBrowsing(domain, env.GSB_API_KEY) : { checked: false, note: "potreban besplatni ključ (GSB_API_KEY)" },
-    env.ABUSECH_AUTH_KEY ? urlhaus(domain, env.ABUSECH_AUTH_KEY) : { checked: false, note: "potreban besplatni ključ (ABUSECH_AUTH_KEY)" },
-    resolve4 ? spamhaus(domain, ips, resolve4) : { checked: false, note: "nije dostupno u ovom okruženju" },
+    !noncommercial ? off : phishingArmy().then((s) => ({ checked: true, listed: s.has(domain) || s.has(`www.${domain}`) })).catch((e) => ({ checked: false, error: e.message })),
+    !noncommercial ? off : env.GSB_API_KEY ? googleSafeBrowsing(domain, env.GSB_API_KEY) : { checked: false, note: "potreban besplatni ključ (GSB_API_KEY)" },
+    !noncommercial ? off : env.ABUSECH_AUTH_KEY ? urlhaus(domain, env.ABUSECH_AUTH_KEY) : { checked: false, note: "potreban besplatni ključ (ABUSECH_AUTH_KEY)" },
+    !noncommercial ? off : resolve4 ? spamhaus(domain, ips, resolve4) : { checked: false, note: "nije dostupno u ovom okruženju" },
   ]);
   const listedIn = [
     pa.listed && "Phishing Army (PhishTank, OpenPhish, CERT.PL…)",

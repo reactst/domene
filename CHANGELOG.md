@@ -8,6 +8,19 @@ release, and fixes, wording and style changes are a patch.
 
 ## [Unreleased]
 
+### Changed
+- Sources whose free tier allows only non-commercial use (Shodan InternetDB, HackerTarget, Phishing Army, Google Safe Browsing v4, abuse.ch URLhaus, Spamhaus DNS lists) are off by default. `NONCOMMERCIAL_SOURCES=1` turns them on; the page says why a result is missing. README has a table of sources and their licences. The hosted copy (open source, free) turns them on in `wrangler.toml`.
+- The Node server and the CLI now pass the environment (`GSB_API_KEY`, `ABUSECH_AUTH_KEY`) to the checks.
+
+### Fixed
+- The domain sent to URLhaus is URL-encoded.
+- Node server behind a proxy (`TRUST_PROXY=1`): limits now count the last `X-Forwarded-For` address, the one the proxy added. The first one comes from the client, and a forged value gave fresh limits on every request.
+- Node server: a global cap of 30 checks a minute (`LIMIT_GLOBAL_PER_MINUTE`), as on the Worker; a full limiter drops its oldest visitors instead of resetting everyone's limits.
+- Tickets and API keys are compared in constant time.
+- Domains longer than DNS allows (253 characters, 63 per label) are refused.
+- The registrar RDAP link from a registry's answer is followed only if it is a public https address.
+- The server warns at start when Turnstile is not configured.
+
 ## [1.0.0] - 2026-12-19
 
 The first numbered release and the first one published as open source.

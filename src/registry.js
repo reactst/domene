@@ -1,4 +1,5 @@
 // Registry data: RDAP where the TLD has it, WHOIS (port 43) otherwise.
+import { checkTargetUrl } from "./netguard.js";
 import { fetchJson, collectEntities, vcardField } from "./lib.js";
 
 const WHOIS_SERVERS = { hr: "whois.dns.hr", ba: "whois.nic.ba", rs: "whois.rnids.rs", me: "whois.nic.me", si: "whois.register.si" };
@@ -59,6 +60,12 @@ async function whoisServerFor(tld, whois) {
   return (iana.match(/^whois:\s*(\S+)/im) || [])[1] || null;
 }
 
+// The registrar's RDAP address comes from the registry's answer, so it is checked like a user's
+// target: https only, standard port, no private or local addresses.
+function safeRdapUrl(href) {
+  try { const u = new URL(href); if (u.protocol !== "https:") return false; checkTargetUrl(u); return true; } catch { return false; }
+}
+
 export async function registryReport(domain, { whois }) {
   const tld = domain.split(".").pop();
   const base = await rdapBase(tld);
@@ -68,7 +75,7 @@ export async function registryReport(domain, { whois }) {
       const out = parseRdap(j);
       // Thin registries (.com, .net) keep registrant data at the registrar's RDAP server.
       const related = j.links?.find((l) => l.rel === "related" && /rdap/.test(l.type || l.href))?.href;
-      if (related && related !== `${base}domain/${domain}`) {
+      if (related && related !== `${base}domain/${domain}` && safeRdapUrl(related)) {
         const r = await fetchJson(related);
         if (r) {
           const rr = parseRdap(r);

@@ -1,7 +1,7 @@
 // Local / self-hosted server: node server.js → http://localhost:8787
 // Routes and protections are in src/app.js. Settings come from environment variables
 // (API_KEYS, TURNSTILE_SITE_KEY, TURNSTILE_SECRET, TICKET_SECRET, LIMIT_PER_MINUTE, LIMIT_PER_DAY,
-// TRUST_PROXY=1 when running behind a reverse proxy that sets X-Forwarded-For).
+// LIMIT_GLOBAL_PER_MINUTE, TRUST_PROXY=1 when running behind a reverse proxy that appends to X-Forwarded-For).
 import http from "node:http";
 import { readFile } from "node:fs/promises";
 import { Readable } from "node:stream";
@@ -14,7 +14,8 @@ const env = process.env;
 const app = createApp({
   env,
   lookupOpts: nodeOptions(),
-  limiter: memoryLimiter({ perMinute: Number(env.LIMIT_PER_MINUTE || 10), perDay: Number(env.LIMIT_PER_DAY || 100) }),
+  limiter: memoryLimiter({ perMinute: Number(env.LIMIT_PER_MINUTE || 10), perDay: Number(env.LIMIT_PER_DAY || 100),
+    globalPerMinute: Number(env.LIMIT_GLOBAL_PER_MINUTE || 30) }),
   cache: memoryCache(),
   readModule: async (name) => new Response(await readFile(new URL(`./src/${name}.js`, import.meta.url)), {
     headers: { "content-type": "text/javascript; charset=utf-8", "x-content-type-options": "nosniff", "cache-control": "public, max-age=300" },
@@ -22,7 +23,9 @@ const app = createApp({
 });
 
 http.createServer(async (req, res) => {
-  const ip = (env.TRUST_PROXY === "1" && String(req.headers["x-forwarded-for"] || "").split(",")[0].trim()) || req.socket.remoteAddress;
+  // The trusted proxy appends the address it saw as the LAST entry; anything before it comes from the
+  // client and could be forged to get fresh limits on every request.
+  const ip = (env.TRUST_PROXY === "1" && String(req.headers["x-forwarded-for"] || "").split(",").pop().trim()) || req.socket.remoteAddress;
   const headers = new Headers();
   for (const [k, v] of Object.entries(req.headers)) if (typeof v === "string") headers.set(k, v);
   try {

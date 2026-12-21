@@ -44,12 +44,16 @@ async function internetDb(ip) {
   } catch { return null; }
 }
 
-export async function ipReport(ip, { dns, withReverse }) {
+// Shodan InternetDB and the free HackerTarget API are licensed for non-commercial use only, so they run
+// only when the operator turns on NONCOMMERCIAL_SOURCES (see README, "Data sources and licences").
+export const LICENCE_OFF = "isključeno: izvor je besplatan samo za nekomercijalnu upotrebu";
+
+export async function ipReport(ip, { dns, withReverse, noncommercial = false }) {
   const rev = ip.split(".").reverse().join(".");
   const [originTxt, rdap, idb] = await Promise.all([
     dns.q(`${rev}.origin.asn.cymru.com`, "TXT"),
     ipRdap(ip).catch(() => null),
-    internetDb(ip),
+    noncommercial ? internetDb(ip) : null,
   ]);
   let asn = null, prefix = null, country = null, asName = null;
   const origin = originTxt.map(unquote)[0];
@@ -73,11 +77,12 @@ export async function ipReport(ip, { dns, withReverse }) {
     ptr: idb?.hostnames?.[0] || null,
     // Behind a CDN the ports belong to the CDN, not to the site's server.
     shodan_checked: !!idb,
+    shodan_note: noncommercial ? null : LICENCE_OFF,
     ports: cdn || !idb ? null : ports.map((p) => ({ port: p, service: KNOWN_PORTS[p] || null, risky: !!RISKY_PORTS[p] })),
     known_cve_count: cdn || !idb ? null : (idb?.vulns || []).length,
     software: cdn || !idb ? null : (idb?.cpes || []).map((c) => c.replace(/^cpe:\/a:/, "")).slice(0, 10),
     shodan_tags: idb?.tags || [],
   };
-  if (withReverse && !cdn) out.same_ip = await reverseIp(ip);
+  if (withReverse && !cdn) out.same_ip = noncommercial ? await reverseIp(ip) : { available: false, note: LICENCE_OFF };
   return out;
 }

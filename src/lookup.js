@@ -29,13 +29,13 @@ export async function serverPart(input, opts = {}) {
   ]);
   if (registry?.registered === false) return { domain, registry };
   // Blocklists also check the site's IPs, so the server resolves them itself.
-  const reputation = await safe(reputationReport(domain, [...new Set(a)].slice(0, 3), { env, resolve4 }));
+  const reputation = await safe(reputationReport(domain, [...new Set(a)].slice(0, 3), { env, resolve4, noncommercial: opts.noncommercial === true }));
   return { domain, registry, web, history, cert_live: liveCert(live), reputation };
 }
 
 export async function corsPart(input, opts = {}) {
   const domain = normalizeDomain(input);
-  const c = corsParts(domain, { dohUrl: opts.dohUrl || DEFAULT_DOH, reverseIp: opts.reverseIp ?? true });
+  const c = corsParts(domain, { dohUrl: opts.dohUrl || DEFAULT_DOH, reverseIp: opts.reverseIp ?? true, noncommercial: opts.noncommercial === true });
   const [dns, cert, hosting, subs] = await Promise.all([c.dns, c.cert, c.hosting, c.subs]);
   return { domain, dns, cert, hosting, subs };
 }
@@ -48,7 +48,7 @@ export async function netPart(input, opts = {}) {
   const dns = makeDns(opts.dohUrl || DEFAULT_DOH);
   const certP = safe(certReport(domain));
   const ips = [...new Set(await dns.q(domain, "A"))].slice(0, 3);
-  const hosting = await Promise.all(ips.map((ip, i) => safe(ipReport(ip, { dns, withReverse: (opts.reverseIp ?? true) && i === 0 }))));
+  const hosting = await Promise.all(ips.map((ip, i) => safe(ipReport(ip, { dns, withReverse: (opts.reverseIp ?? true) && i === 0, noncommercial: opts.noncommercial === true }))));
   return { domain, cert: await certP, hosting };
 }
 

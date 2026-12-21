@@ -99,7 +99,14 @@ async function makeTicket(secret, domain, seconds = TICKET_SECONDS) {
 async function checkTicket(secret, domain, ticket) {
   const [exp, sig] = String(ticket || "").split(".");
   if (!exp || !sig || Number(exp) < Date.now() / 1000) return false;
-  return (await hmac(secret, `${domain}|${exp}`)) === sig;
+  return sameText(await hmac(secret, `${domain}|${exp}`), sig);
+}
+// Compares in constant time, so response timing does not reveal how much of a forged ticket was right.
+function sameText(a, b) {
+  if (a.length !== b.length) return false;
+  let d = 0;
+  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return d === 0;
 }
 
 // Who the limits count. An IPv6 user usually holds a whole /64 (billions of addresses), so IPv6 is
@@ -168,8 +175,12 @@ export function createApp({ env = {}, lookupOpts = {}, limiter, cache, readModul
   // With a site key the page asks for Turnstile, so the server insists on it too, even if the
   // secret is missing (then every check is refused instead of silently letting bots through).
   const needHuman = Boolean(siteKey || env.TURNSTILE_SECRET);
+  if (!needHuman) console.warn("Turnstile is not configured: anyone can start checks, limited only by the per-IP limits.");
   const browserChecks = env.BROWSER_CHECKS === "1";
-  const pages = { hr: pageFor("hr", siteKey, { browserChecks }), en: pageFor("en", siteKey, { browserChecks }) };
+  // Sources whose free tier is licensed for non-commercial use only (Shodan InternetDB, HackerTarget,
+  // Phishing Army, Google Safe Browsing v4, abuse.ch URLhaus, Spamhaus DNS lists). Off unless the operator opts in.
+  const noncommercial = env.NONCOMMERCIAL_SOURCES === "1";
+  const pages = { hr: pageFor("hr", siteKey, { browserChecks, noncommercial }), en: pageFor("en", siteKey, { browserChecks, noncommercial }) };
   const terms = { hr: termsPage("hr"), en: termsPage("en") };
   const ipSalt = env.IP_SALT || ticketSecret;
   const optOut = parseOptOut(env.OPTOUT_DOMAINS);
@@ -211,7 +222,7 @@ export function createApp({ env = {}, lookupOpts = {}, limiter, cache, readModul
 
     // Who is asking: a key holder, a human that passed Turnstile, or the page holding a ticket.
     const key = request.headers.get("x-api-key") || "";
-    const hasKey = apiKeys.length > 0 && apiKeys.includes(key);
+    const hasKey = key.length > 0 && apiKeys.some((k) => sameText(k, key));
     if (!hasKey) {
       if (route.auth === "key") return json({ error: msg(apiKeys.length ? "key" : "off", lang) }, 401);
       if (route.auth === "srv" && !(await checkTicket(ticketSecret, "srv|" + domain, request.headers.get("x-ticket")))) {
@@ -253,7 +264,7 @@ export function createApp({ env = {}, lookupOpts = {}, limiter, cache, readModul
     let body = await cache.get(cacheKey);
     if (!body) {
       try {
-        body = await route.fn(domain, { ...lookupOpts, lang: apiLang, strategy });
+        body = await route.fn(domain, { env, ...lookupOpts, noncommercial, lang: apiLang, strategy });
         body = protectContacts(body, { optedOut: isOptedOut(optOut, domain), api: url.pathname === "/api" });
       } catch (e) {
         return json({ error: msg(e.message || "Greška", lang) }, lhCall ? 502 : 400);
@@ -268,17 +279,24 @@ export function createApp({ env = {}, lookupOpts = {}, limiter, cache, readModul
 }
 
 // ---------- in-memory limiter and cache (Node; also the Worker's fallback) ----------
-export function memoryLimiter({ perMinute = 10, perDay = 100 } = {}) {
+export function memoryLimiter({ perMinute = 10, perDay = 100, globalPerMinute = 30 } = {}) {
   const hits = new Map(); // key → { minute: [timestamps], day, dayStart }
-  return async (key, { daily = true } = {}) => {
+  let all = []; // timestamps of checks by everyone (the "global" cap, like RL_GLOBAL on the Worker)
+  return async (key, { daily = true, global = true } = {}) => {
     const now = Date.now();
-    if (hits.size > 50000) hits.clear();
+    // Full: drop the oldest visitors only. Clearing everything would let a flood of new addresses
+    // reset the limits of everyone else.
+    for (const k of hits.keys()) { if (hits.size <= 50000) break; hits.delete(k); }
     const h = hits.get(key) || { minute: [], day: 0, dayStart: now };
+    hits.delete(key); // re-insert so the Map keeps the most recently seen visitors last
     if (now - h.dayStart > 864e5) { h.day = 0; h.dayStart = now; }
     h.minute = h.minute.filter((t) => now - t < 60000);
     hits.set(key, h);
     if (daily && h.day >= perDay) return { ok: false, reason: "dan", retryAfter: Math.ceil((h.dayStart + 864e5 - now) / 1000) };
     if (h.minute.length >= perMinute) return { ok: false, reason: "minuta", retryAfter: Math.ceil((h.minute[0] + 60000 - now) / 1000) };
+    all = all.filter((t) => now - t < 60000);
+    if (global && globalPerMinute > 0 && all.length >= globalPerMinute) return { ok: false, reason: "zauzeto", retryAfter: 60 };
+    if (global) all.push(now);
     h.minute.push(now); h.day++;
     return { ok: true };
   };

@@ -13,6 +13,7 @@ export function normalizeDomain(input) {
   try { host = new URL(s).hostname; } catch { throw new Error("Neispravna domena."); }
   host = host.replace(/^www\./, "").replace(/\.$/, "");
   if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(host) || /^\d+(\.\d+){3}$/.test(host)) throw new Error("Neispravna domena.");
+  if (host.length > 253 || host.split(".").some((l) => l.length > 63)) throw new Error("Neispravna domena.");
   return host; // URL() already converted IDN to punycode
 }
 

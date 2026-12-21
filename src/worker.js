@@ -1,6 +1,6 @@
 // Cloudflare Worker: same routes as server.js (/, /api, /api/server, /api/cors, /m/<module>.js).
 import { connect } from "cloudflare:sockets";
-import { createApp, memoryLimiter, memoryCache } from "./app.js";
+import { createApp, memoryLimiter, memoryCache, ipTag } from "./app.js";
 import { BROWSER_DOH } from "./parts.js";
 
 async function whoisWorker(server, query) {
@@ -71,6 +71,17 @@ export default {
       cache: env.NO_CACHE ? memoryCache() : workerCache,
       readModule: (name) => env.ASSETS.fetch(new URL(`/${name}.js`, request.url)),
     });
-    return app(request, { ip: request.headers.get("cf-connecting-ip") || "?", waitUntil: (p) => ctx.waitUntil(p) });
+    const ip = request.headers.get("cf-connecting-ip") || "?";
+    const res = await app(request, { ip, waitUntil: (p) => ctx.waitUntil(p) });
+    const url = new URL(request.url);
+    if (url.pathname.startsWith("/api")) {
+      // One line per API call for Workers Logs: the domain checked and the visitor's IP as ipTag
+      // (keyed HMAC of the IPv4 address or IPv6 /64 and the UTC date; the address cannot be read back).
+      // Invocation logs stay off in wrangler.toml, because they store the raw IP in cf-connecting-ip.
+      const domain = String(url.searchParams.get("domena") || url.searchParams.get("domain") || "").trim().toLowerCase().slice(0, 253);
+      const salt = env.IP_SALT || env.TICKET_SECRET || env.TURNSTILE_SECRET;
+      console.log({ path: url.pathname, domain, ip: salt ? await ipTag(salt, ip) : "no-salt", status: res.status });
+    }
+    return res;
   },
 };

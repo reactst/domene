@@ -5,12 +5,13 @@ compatibility_date = "2026-12-01"
 # Public address. Cloudflare creates the DNS record and certificate on deploy (gintech.hr is on Cloudflare).
 routes = [{ pattern = "domene.gintech.hr", custom_domain = true }]
 
-# Errors and console output in the Cloudflare dashboard. Per-request (invocation) logs are off: they
-# would record every visitor's IP address and the domain they checked (see /privatnost).
+# Errors and console output in the Cloudflare dashboard. src/worker.js logs each API call with the
+# domain and a hashed IP. Invocation logs stay off: they store the raw IP (cf-connecting-ip header).
 [observability]
 enabled = true
 
   [observability.logs]
+  enabled = true
   invocation_logs = false
 
 # Browser modules (lib, netguard, dnsinfo, hosting, certs, parts, report) are served from src as
@@ -34,6 +35,9 @@ OPTOUT_DOMAINS = ""
 # (spreads those services' free limits over visitors, but they see the visitor's IP; the privacy notice
 # on gintech.hr/privatnost#alat-domene does NOT change with it: update it first). Empty: the server does them.
 BROWSER_CHECKS = ""
+# The hosted copy is free, open source, without ads or paid plans: the operator treats it as non-commercial
+# use and turns on the sources whose free tier allows only that (README, "Data sources and licences").
+NONCOMMERCIAL_SOURCES = "1"
 # Optional secret IP_SALT (`npx wrangler secret put IP_SALT`) keys the hash the limits count instead of IPs;
 # without it TICKET_SECRET is used.
 

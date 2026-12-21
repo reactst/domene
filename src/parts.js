@@ -12,12 +12,12 @@ export const BROWSER_DOH = ["https://cloudflare-dns.com/dns-query", "https://1.1
 // The default page mode asks only Cloudflare's resolver, run by the same company that already hosts the tool.
 export const CLOUDFLARE_DOH = ["https://cloudflare-dns.com/dns-query", "https://1.1.1.1/dns-query"];
 
-export function corsParts(domain, { dohUrl = BROWSER_DOH, reverseIp = true } = {}) {
+export function corsParts(domain, { dohUrl = BROWSER_DOH, reverseIp = true, noncommercial = false } = {}) {
   const dns = makeDns(dohUrl);
   const dnsP = safe(dnsReport(domain, dns));
   const cert = safe(certReport(domain));
   const hosting = dnsP.then((d) => Promise.all([...new Set(d?.a || [])].slice(0, 3)
-    .map((ip, i) => safe(ipReport(ip, { dns, withReverse: reverseIp && i === 0 })))));
+    .map((ip, i) => safe(ipReport(ip, { dns, withReverse: reverseIp && i === 0, noncommercial })))));
   const subs = cert.then((c) => safe(subdomainReport(domain, c, dns)));
   return { dns: dnsP, cert, hosting, subs };
 }

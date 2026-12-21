@@ -151,6 +151,8 @@ const LANG = "__LANG__";
 // false (the default): the browser only asks Cloudflare's DNS resolver, the server (/api/net) does the
 // rest, so the other services never see the visitor's IP address.
 const BROWSER_CHECKS = "__BROWSER_CHECKS__";
+// true only when the operator set NONCOMMERCIAL_SOURCES=1 (sources free for non-commercial use only).
+const NONCOMMERCIAL = "__NONCOMMERCIAL__";
 const EN = {
   "da": "yes", "ne": "no", "PROVJERAVAM…": "CHECKING…", "PROVJERI": "CHECK", "+ još ": "+ ",
   "KRITIČNO": "CRITICAL", "UPOZORENJE": "WARNING", "U REDU": "OK",
@@ -212,7 +214,7 @@ const t = (s) => (LANG === "en" && EN[s] !== undefined ? EN[s] : s);
 const VALUES = [[/^Vlastiti server \\(isti kao web\\)/, "Own server (same as the website)"], [/^Vlastiti server/, "Own server"], [/^nema MX zapisa$/, "no MX records"], [/ \\(prosljeđivanje\\)/, " (forwarding)"],
   [/^uključen$/, "enabled"], [/^zapis postoji, politika nedostupna$/, "record exists, policy unavailable"], [/^nepoznato$/, "unknown"],
   [/nema odgovora/g, "no response"], [/^dnevni limit izvora je potrošen$/, "the source's daily limit is used up"],
-  [/^potreban besplatni ključ/, "needs a free key"], [/^nije dostupno u ovom okruženju$/, "not available in this environment"],
+  [/^potreban besplatni ključ/, "needs a free key"], [/^isključeno: izvor je besplatan samo za nekomercijalnu upotrebu$/, "off: the source is free for non-commercial use only"], [/^nije dostupno u ovom okruženju$/, "not available in this environment"],
   [/^Spamhaus odbija upite preko javnog DNS-a$/, "Spamhaus refuses queries over public DNS"],
   [/^zastarjelo$/, "outdated"], [/^nije najnovije$/, "not the latest"], [/^bez sigurnosnih zakrpa$/, "no security patches"],
   [/^podržano$/, "supported"], [/^nema podataka iz CT logova$/, "no data from the CT logs"], [/^ranjivo/, "vulnerable"]];
@@ -353,7 +355,7 @@ function render(j, pending = new Set()) {
   h += busy("hosting") ? wait(TITLES.host) : '<h2>' + t("Server i hosting") + '</h2>' + (j.hosting || []).map((x) => rows([
     [t("IP adresa"), '<span class="mono">' + esc(x.ip) + '</span>'], [t("Mreža"), esc(x.as_name || x.network_owner)], [t("ASN"), esc(x.asn)], [t("Država"), esc(x.country)],
     [t("CDN"), x.cdn ? esc(x.cdn) + t(' (stvarni server je skriven)') : t("ne")],
-    !x.cdn && !x.shodan_checked ? [t("Otvoreni portovi (Shodan)"), '<span style="color:var(--mute)">' + t("nije provjereno (izvor nije dostupan ili ga blokira preglednik)") + '</span>'] : null,
+    !x.cdn && !x.shodan_checked ? [t("Otvoreni portovi (Shodan)"), '<span style="color:var(--mute)">' + (x.shodan_note ? esc(tv(x.shodan_note)) : t("nije provjereno (izvor nije dostupan ili ga blokira preglednik)")) + '</span>'] : null,
     x.ports ? [t("Otvoreni portovi (Shodan)"), chips(x.ports.map((p) => ({ label: p.port + (p.service ? " " + p.service : ""), risky: p.risky })), (p) => p.risky)] : null,
     x.known_cve_count != null ? [t("Poznate ranjivosti (CVE)"), x.known_cve_count ? '<span class="no">' + x.known_cve_count + '</span>' : '<span class="yes">0</span>'] : null,
     x.same_ip ? [t("Drugih domena na istom IP-u"), x.same_ip.count != null ? x.same_ip.count + (x.same_ip.domains?.length ? '<br>' + chipsMore(x.same_ip.domains, 10) : '') : esc(tv(x.same_ip.note) || "–")] : null,
@@ -499,7 +501,7 @@ f.addEventListener("submit", (e) => {
     p.subs.then((x) => p.dns.then((d) => { if (!d.error && !fallback) fill("subs", x); }));
     return;
   }
-  const c = corsParts(domain);
+  const c = corsParts(domain, { noncommercial: NONCOMMERCIAL });
   c.dns.then((x) => {
     if (!x.error) return fill("dns", x);
     fallback = true;
@@ -536,13 +538,14 @@ const NOTE = {
   en_browser: "Some checks (DNS, certificates, IP owner and open ports) run directly in your browser, so those services see your IP address: Cloudflare DNS, Certspotter, regional internet registries, Shodan and HackerTarget.",
 };
 
-export function pageFor(lang, siteKey = "", { browserChecks = false } = {}) {
+export function pageFor(lang, siteKey = "", { browserChecks = false, noncommercial = false } = {}) {
   const en = lang === "en";
   const note = NOTE[lang] + NOTE[lang + (browserChecks ? "_browser" : "_server")] +
     (en ? ' <a href="' + OPERATOR.privacy_en + '" target="_blank" rel="noopener">Privacy</a> · <a href="/terms?lang=en">Terms of use</a>'
       : ' <a href="' + OPERATOR.privacy_hr + '" target="_blank" rel="noopener">Privatnost</a> · <a href="/uvjeti">Uvjeti korištenja</a>');
   let html = PAGE.replace("__TURNSTILE_SITEKEY__", siteKey).replace('"__LANG__"', JSON.stringify(lang))
     .replace('"__BROWSER_CHECKS__"', JSON.stringify(Boolean(browserChecks)))
+    .replace('"__NONCOMMERCIAL__"', JSON.stringify(Boolean(noncommercial)))
     .replace("__NOTE__", note).replace("__FOOTER__", footerHtml(lang)).replace("__FOOTER_CSS__", FOOTER_CSS)
     .split("__CONTACT_EMAIL__").join(OPERATOR.email);
   if (lang === "en") for (const [hr, en] of STATIC_EN) {

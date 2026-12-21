@@ -178,7 +178,7 @@ export function createApp({ env = {}, lookupOpts = {}, limiter, cache, readModul
   if (!needHuman) console.warn("Turnstile is not configured: anyone can start checks, limited only by the per-IP limits.");
   const browserChecks = env.BROWSER_CHECKS === "1";
   // Sources whose free tier is licensed for non-commercial use only (Shodan InternetDB, HackerTarget,
-  // Phishing Army, Google Safe Browsing v4, abuse.ch URLhaus, Spamhaus DNS lists). Off unless the operator opts in.
+  // Phishing Army, Google Safe Browsing, abuse.ch URLhaus, Spamhaus DNS lists). Off unless the operator opts in.
   const noncommercial = env.NONCOMMERCIAL_SOURCES === "1";
   const pages = { hr: pageFor("hr", siteKey, { browserChecks, noncommercial }), en: pageFor("en", siteKey, { browserChecks, noncommercial }) };
   const terms = { hr: termsPage("hr"), en: termsPage("en") };

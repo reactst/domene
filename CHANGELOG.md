@@ -9,8 +9,11 @@ release, and fixes, wording and style changes are a patch.
 ## [Unreleased]
 
 ### Changed
-- Sources whose free tier allows only non-commercial use (Shodan InternetDB, HackerTarget, Phishing Army, Google Safe Browsing v4, abuse.ch URLhaus, Spamhaus DNS lists) are off by default. `NONCOMMERCIAL_SOURCES=1` turns them on; the page says why a result is missing. README has a table of sources and their licences. The hosted copy (open source, free) turns them on in `wrangler.toml`.
+- Sources whose free tier allows only non-commercial use (Shodan InternetDB, HackerTarget, Phishing Army, Google Safe Browsing, abuse.ch URLhaus, Spamhaus DNS lists) are off by default. `NONCOMMERCIAL_SOURCES=1` turns them on; the page says why a result is missing. README has a table of sources and their licences. The hosted copy (open source, free) turns them on in `wrangler.toml`.
 - The Node server and the CLI now pass the environment (`GSB_API_KEY`, `ABUSECH_AUTH_KEY`) to the checks.
+
+### Changed
+- Google Safe Browsing moved from the deprecated v4 Lookup API to v5 (`urls:search`); the key is sent in the `x-goog-api-key` header.
 
 ### Fixed
 - Google Safe Browsing matches follow Google's display rules: "possibly unsafe" wording, "Advisory provided by Google" with its link, links to phishing and malware help, and no caching beyond Google's `cacheDuration`.

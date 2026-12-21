@@ -1,5 +1,5 @@
 // Reputation: phishing/malware blocklists.
-// Phishing Army, Google Safe Browsing (v4) and abuse.ch URLhaus are free only for non-commercial use, so
+// Phishing Army, Google Safe Browsing and abuse.ch URLhaus are free only for non-commercial use, so
 // they run only with NONCOMMERCIAL_SOURCES=1 (and, for the last two, their keys). So do the Spamhaus DNS
 // lists, whose free use is limited to low-volume, non-commercial queries. Optional: Spamhaus DBL/ZEN through a
 // non-public resolver (Spamhaus refuses queries that come through public DNS such as 1.1.1.1).
@@ -26,26 +26,21 @@ export const GOOGLE_ADVISORY = {
   malware_info: "https://developers.google.com/search/docs/monitor-debug/security/malware",
 };
 
+// Safe Browsing v5, urls:search: Google checks each URL and its host-suffix and path-prefix expressions.
+// The key goes in the x-goog-api-key header rather than the URL, so it cannot end up in a log of URLs.
 async function googleSafeBrowsing(domain, key) {
-  const j = await fetchJson(`https://safebrowsing.googleapis.com/v4/threatMatches:find?key=${key}`, {
-    method: "POST", headers: { "content-type": "application/json" },
-    body: JSON.stringify({
-      client: { clientId: "gintech-domain-lookup", clientVersion: "1.0" },
-      threatInfo: {
-        threatTypes: ["MALWARE", "SOCIAL_ENGINEERING", "UNWANTED_SOFTWARE", "POTENTIALLY_HARMFUL_APPLICATION"],
-        platformTypes: ["ANY_PLATFORM"], threatEntryTypes: ["URL"],
-        threatEntries: [{ url: `http://${domain}/` }, { url: `https://${domain}/` }],
-      },
-    }),
-  });
+  const q = new URLSearchParams();
+  for (const u of [`http://${domain}/`, `https://${domain}/`]) q.append("urls", u);
+  q.set("alt", "json"); // v5 answers in protobuf unless asked for JSON
+  const j = await fetchJson(`https://safebrowsing.googleapis.com/v5/urls:search?${q}`, { headers: { "x-goog-api-key": key } });
   if (!j) return { checked: false };
-  const matches = j.matches || [];
-  // Google: a warning may be shown only while the response is still valid (cacheDuration, e.g. "300s").
-  const secs = matches.map((m) => parseFloat(m.cacheDuration)).filter((n) => n > 0);
+  const threats = [...new Set((j.threats || []).flatMap((t) => t.threatTypes || []).filter((t) => t && t !== "THREAT_TYPE_UNSPECIFIED"))];
+  // cacheDuration (e.g. "300s") covers the whole answer. A match may be shown only until it runs out.
+  const secs = parseFloat(j.cacheDuration);
   return {
-    checked: true, listed: matches.length > 0, threats: [...new Set(matches.map((m) => m.threatType))],
-    cache_seconds: secs.length ? Math.floor(Math.min(...secs)) : null,
-    advisory: matches.length ? GOOGLE_ADVISORY : null,
+    checked: true, listed: threats.length > 0, threats,
+    cache_seconds: secs > 0 ? Math.floor(secs) : null,
+    advisory: threats.length ? GOOGLE_ADVISORY : null,
   };
 }
 

@@ -109,7 +109,7 @@ Set these as environment variables locally, or as Worker secrets (`npx wrangler 
 
 Both keys are used only together with `NONCOMMERCIAL_SOURCES = "1"` (next section). They stay on the server: no browser module reads them and they are never logged or returned. In the Google Cloud console, restrict the key to the Safe Browsing API only, so a leaked key cannot be used for anything else, and keep billing off on that project.
 
-Google's rules for showing a Safe Browsing match are built in: the page and the findings call the site "possibly unsafe", not confirmed; they carry "Advisory provided by Google" with a link to Google's advisory and links to phishing and malware information; and a match is never cached longer than Google's `cacheDuration`. Google has deprecated the v4 API in favour of v5; the tool still uses the v4 Lookup API.
+Google's rules for showing a Safe Browsing match are built in: the page and the findings call the site "possibly unsafe", not confirmed; they carry "Advisory provided by Google" with a link to Google's advisory and links to phishing and malware information; and a match is never cached longer than Google's `cacheDuration`. The tool uses the Safe Browsing v5 API (`urls:search`), with the key sent in a header, not in the URL.
 
 ## Data sources and licences
 
@@ -120,7 +120,7 @@ The free tiers of some sources allow only non-commercial use, so they are **off 
 | Shodan InternetDB | free for non-commercial use | open ports, known CVEs, software on the server |
 | HackerTarget free API | free tier with a daily limit; commercial terms not confirmed | other domains on the same IP |
 | Phishing Army | licence not confirmed (believed to be CC BY-NC 4.0) | phishing blocklist |
-| Google Safe Browsing v4 | non-commercial use only; Google points commercial users to Web Risk | Google's malware and phishing list |
+| Google Safe Browsing (v5) | non-commercial use only; Google points commercial users to Web Risk | Google's malware and phishing list |
 | abuse.ch URLhaus | free under fair use; abuse.ch terms bar commercial use without a licence (Spamhaus) | malware URL database |
 | Spamhaus DBL/ZEN (DNS) | free only for low-volume, non-commercial use | Spamhaus domain and IP lists |
 

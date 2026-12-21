@@ -269,7 +269,9 @@ export function createApp({ env = {}, lookupOpts = {}, limiter, cache, readModul
       } catch (e) {
         return json({ error: msg(e.message || "Greška", lang) }, lhCall ? 502 : 400);
       }
-      waitUntil(cache.put(cacheKey, body, lhCall ? LH_CACHE_SECONDS : CACHE_SECONDS));
+      // A Google Safe Browsing match may be shown only while Google's response is valid (cacheDuration).
+      const gsbSecs = (body.reputation || body.reputacija)?.sources?.google_safe_browsing?.cache_seconds;
+      waitUntil(cache.put(cacheKey, body, lhCall ? LH_CACHE_SECONDS : Math.min(CACHE_SECONDS, gsbSecs > 0 ? gsbSecs : CACHE_SECONDS)));
     }
     if (url.pathname === "/api") body = { tool_version: VERSION, ...body };
     if (url.pathname === "/api/server") body = { ...body,

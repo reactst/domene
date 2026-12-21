@@ -13,6 +13,8 @@ release, and fixes, wording and style changes are a patch.
 - The Node server and the CLI now pass the environment (`GSB_API_KEY`, `ABUSECH_AUTH_KEY`) to the checks.
 
 ### Fixed
+- Google Safe Browsing matches follow Google's display rules: "possibly unsafe" wording, "Advisory provided by Google" with its link, links to phishing and malware help, and no caching beyond Google's `cacheDuration`.
+- "Not on the checked phishing and malware lists" is no longer shown when no list was checked.
 - The domain sent to URLhaus is URL-encoded.
 - Node server behind a proxy (`TRUST_PROXY=1`): limits now count the last `X-Forwarded-For` address, the one the proxy added. The first one comes from the client, and a forged value gave fresh limits on every request.
 - Node server: a global cap of 30 checks a minute (`LIMIT_GLOBAL_PER_MINUTE`), as on the Worker; a full limiter drops its oldest visitors instead of resetting everyone's limits.

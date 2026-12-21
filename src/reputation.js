@@ -17,6 +17,15 @@ async function phishingArmy() {
   return phishSet;
 }
 
+// Google's terms for showing a Safe Browsing match: hedged wording ("suspected", "possible"), the line
+// "Advisory provided by Google" linked to Google's advisory, and pointers to phishing and malware help.
+export const GOOGLE_ADVISORY = {
+  text: "Advisory provided by Google",
+  url: "https://developers.google.com/safe-browsing/v4/advisory",
+  phishing_info: "https://www.antiphishing.org/",
+  malware_info: "https://developers.google.com/search/docs/monitor-debug/security/malware",
+};
+
 async function googleSafeBrowsing(domain, key) {
   const j = await fetchJson(`https://safebrowsing.googleapis.com/v4/threatMatches:find?key=${key}`, {
     method: "POST", headers: { "content-type": "application/json" },
@@ -30,7 +39,14 @@ async function googleSafeBrowsing(domain, key) {
     }),
   });
   if (!j) return { checked: false };
-  return { checked: true, listed: !!j.matches?.length, threats: [...new Set((j.matches || []).map((m) => m.threatType))] };
+  const matches = j.matches || [];
+  // Google: a warning may be shown only while the response is still valid (cacheDuration, e.g. "300s").
+  const secs = matches.map((m) => parseFloat(m.cacheDuration)).filter((n) => n > 0);
+  return {
+    checked: true, listed: matches.length > 0, threats: [...new Set(matches.map((m) => m.threatType))],
+    cache_seconds: secs.length ? Math.floor(Math.min(...secs)) : null,
+    advisory: matches.length ? GOOGLE_ADVISORY : null,
+  };
 }
 
 async function urlhaus(domain, key) {
@@ -76,14 +92,17 @@ export async function reputationReport(domain, ips, { env = {}, resolve4, noncom
   ]);
   const listedIn = [
     pa.listed && "Phishing Army (PhishTank, OpenPhish, CERT.PL…)",
-    gsb.listed && `Google Safe Browsing (${gsb.threats.join(", ")})`,
     uh.listed && "URLhaus (malware)",
     sh.domain_listed && `Spamhaus DBL (${sh.domain_reasons.join(", ")})`,
     sh.ips_listed?.length && `Spamhaus ZEN (IP ${sh.ips_listed.join(", ")})`,
   ].filter(Boolean);
+  const checkedAny = [pa, gsb, uh, sh].some((s) => s.checked);
   return {
-    clean: listedIn.length === 0,
+    // null: no list was checked, so nothing can be said either way.
+    clean: checkedAny ? listedIn.length === 0 && !gsb.listed : null,
     listed_in: listedIn,
+    // Kept apart from listed_in: Google's matches must be worded as suspected, with Google's advisory.
+    google_suspected: gsb.listed ? gsb.threats : [],
     sources: { phishing_army: pa, google_safe_browsing: gsb, urlhaus: uh, spamhaus: sh },
   };
 }

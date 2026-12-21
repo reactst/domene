@@ -107,7 +107,9 @@ Set these as environment variables locally, or as Worker secrets (`npx wrangler 
 - `GSB_API_KEY` for Google Safe Browsing (Google Cloud console, free)
 - `ABUSECH_AUTH_KEY` for the URLhaus malware database (https://auth.abuse.ch/, free)
 
-Both keys are used only together with `NONCOMMERCIAL_SOURCES = "1"` (next section).
+Both keys are used only together with `NONCOMMERCIAL_SOURCES = "1"` (next section). They stay on the server: no browser module reads them and they are never logged or returned. In the Google Cloud console, restrict the key to the Safe Browsing API only, so a leaked key cannot be used for anything else, and keep billing off on that project.
+
+Google's rules for showing a Safe Browsing match are built in: the page and the findings call the site "possibly unsafe", not confirmed; they carry "Advisory provided by Google" with a link to Google's advisory and links to phishing and malware information; and a match is never cached longer than Google's `cacheDuration`. Google has deprecated the v4 API in favour of v5; the tool still uses the v4 Lookup API.
 
 ## Data sources and licences
 

@@ -182,7 +182,9 @@ const EN = {
   "Dostupnost": "Availability", "stranica se nije otvorila s našeg servera": "the site did not open from our server", "Detalji": "Details",
   "Naslov": "Title", "Konačna adresa": "Final address", "Vrijeme odziva": "Response time", "HTTPS preusmjeravanje": "HTTPS redirect",
   "Sigurnosna zaglavlja": "Security headers", "Tehnologije": "Technologies", "Verzije": "Versions",
-  "nije provjereno": "not checked", "skriveno na zahtjev vlasnika domene": "hidden at the domain owner's request", "NA LISTI": "LISTED", "čisto": "clean",
+  "nije provjereno": "not checked", "skriveno na zahtjev vlasnika domene": "hidden at the domain owner's request", "NA LISTI": "LISTED", "MOGUĆE OPASNO": "POSSIBLY UNSAFE",
+  "Google sumnja da stranica može biti opasna; to nije potvrda.": "Google suspects this site may be unsafe; this is not a confirmation.",
+  "o phishingu": "about phishing", "o malwareu": "about malware", "čisto": "clean",
   "Želite da netko ovo pogleda umjesto Vas?": "Want someone to look at this for you?",
   "Gintech postavlja e-mail zaštitu, SSL, sigurnosna zaglavlja i održava servere. Javite se i pogledat ćemo nalaze zajedno.":
     "Gintech sets up email protection, SSL and security headers, and maintains servers. Get in touch and we'll go through the findings together.",
@@ -371,9 +373,15 @@ function render(j, pending = new Set()) {
   ]);
 
   const src = rep.sources || {};
+  // Google's rules for showing a match: hedged wording, "Advisory provided by Google" with its link,
+  // and where to read about phishing and malware.
+  const gsbWarn = (g) => '<span class="no">' + t("MOGUĆE OPASNO") + '</span> (' + esc(g.threats.join(", ")) + ')<br><span class="sm">'
+    + t("Google sumnja da stranica može biti opasna; to nije potvrda.") + ' <a href="' + esc(g.advisory?.url) + '" target="_blank" rel="noopener">Advisory provided by Google</a> · '
+    + '<a href="' + esc(g.advisory?.phishing_info) + '" target="_blank" rel="noopener">' + t("o phishingu") + '</a> · '
+    + '<a href="' + esc(g.advisory?.malware_info) + '" target="_blank" rel="noopener">' + t("o malwareu") + '</a></span>';
   const st = (x) => !x ? "–" : !x.checked ? '<span style="color:var(--mute)">' + esc(tv(x.note || x.error) || t("nije provjereno")) + '</span>' : (x.listed || x.domain_listed) ? '<span class="no">' + t("NA LISTI") + '</span>' : '<span class="yes">' + t("čisto") + '</span>';
   h += busy("server") ? wait(TITLES.lists) : '<h2>' + t("Crne liste") + '</h2>' + rows([
-    [t("Phishing Army (PhishTank, OpenPhish, CERT.PL…)"), st(src.phishing_army)], [t("Google Safe Browsing"), st(src.google_safe_browsing)],
+    [t("Phishing Army (PhishTank, OpenPhish, CERT.PL…)"), st(src.phishing_army)], [t("Google Safe Browsing"), src.google_safe_browsing?.listed ? gsbWarn(src.google_safe_browsing) : st(src.google_safe_browsing)],
     [t("URLhaus (malware)"), st(src.urlhaus)], [t("Spamhaus"), st(src.spamhaus)],
   ]);
 

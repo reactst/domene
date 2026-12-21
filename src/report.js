@@ -40,7 +40,10 @@ export function findings(r, lang = "hr") {
 
   // Reputation
   if (rep?.listed_in?.length) add("kritično", "Reputacija", `Domena je na crnoj listi: ${rep.listed_in.join("; ")}.`, `The domain is on a blocklist: ${rep.listed_in.join("; ")}.`);
-  else if (rep && !rep.error) add("ok", "Reputacija", "Domena nije na provjerenim listama phishinga i malwarea.", "The domain is not on the checked phishing and malware lists.");
+  if (rep?.google_suspected?.length) add("kritično", "Reputacija",
+    `Google Safe Browsing označava stranicu kao moguće opasnu (${rep.google_suspected.join(", ")}). To je procjena, ne potvrda. Advisory provided by Google.`,
+    `Google Safe Browsing flags this site as possibly unsafe (${rep.google_suspected.join(", ")}). This is a suspicion, not a confirmation. Advisory provided by Google.`);
+  if (rep && !rep.error && rep.clean === true) add("ok", "Reputacija", "Domena nije na provjerenim listama phishinga i malwarea.", "The domain is not on the checked phishing and malware lists.");
 
   // Registration
   const ageDays = reg?.created ? (Date.now() - new Date(reg.created)) / 864e5 : null;

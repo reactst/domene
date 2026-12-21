@@ -4,11 +4,15 @@ import { fetchJson, collectEntities, vcardField } from "./lib.js";
 
 const WHOIS_SERVERS = { hr: "whois.dns.hr", ba: "whois.nic.ba", rs: "whois.rnids.rs", me: "whois.nic.me", si: "whois.register.si" };
 
+// Official RDAP servers of ccTLD registries that are not (yet) in IANA's bootstrap file. Their terms
+// allow one-off technical lookups like this one, not bulk collection or advertising (README).
+const EXTRA_RDAP = { rs: "https://rdap.rnids.rs/", de: "https://rdap.denic.de/", ch: "https://rdap.nic.ch/", li: "https://rdap.nic.li/" };
+
 let bootstrap = null;
 async function rdapBase(tld) {
   if (!bootstrap) bootstrap = await fetchJson("https://data.iana.org/rdap/dns.json");
   const svc = bootstrap?.services.find((s) => s[0].includes(tld));
-  return svc ? svc[1][0].replace(/\/?$/, "/") : null;
+  return svc ? svc[1][0].replace(/\/?$/, "/") : EXTRA_RDAP[tld] || null;
 }
 
 function parseRdap(j) {

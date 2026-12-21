@@ -20,7 +20,7 @@ export function normalizeDomain(input) {
 // Report language: "hr" (Croatia, Bosnia and Herzegovina, Montenegro, Serbia) or "en" (everyone else).
 // Severity keys (kritično / upozorenje / info / ok) stay the same in both; only the texts change.
 const RISKY_EN = { 445: "SMB (Windows sharing)", 3389: "RDP (remote desktop)" };
-const AREA_EN = { Reputacija: "Reputation", Domena: "Domain", Softver: "Software", "E-mail": "Email", Poddomene: "Subdomains" };
+const AREA_EN = { Reputacija: "Reputation", Domena: "Domain", Softver: "Software", "E-mail": "Email", Poddomene: "Subdomains", Tvrtka: "Company" };
 
 function ageText(created, en) {
   const d = created ? new Date(created) : null;
@@ -44,6 +44,11 @@ export function findings(r, lang = "hr") {
     `Google Safe Browsing označava stranicu kao moguće opasnu (${rep.google_suspected.join(", ")}). To je procjena, ne potvrda. Advisory provided by Google.`,
     `Google Safe Browsing flags this site as possibly unsafe (${rep.google_suspected.join(", ")}). This is a suspicion, not a confirmation. Advisory provided by Google.`);
   if (rep && !rep.error && rep.clean === true) add("ok", "Reputacija", "Domena nije na provjerenim listama phishinga i malwarea.", "The domain is not on the checked phishing and malware lists.");
+
+  // Official entity data: the OIB on the site is an active EU VAT number (VIES). Not being in VIES is not a
+  // finding: many sole traders and small firms are outside the VAT system.
+  const v = r.entity?.vies;
+  if (v?.checked && v.valid) add("ok", "Tvrtka", `OIB ${r.web?.identity?.oib} je aktivan PDV broj u EU sustavu VIES${v.name ? ": " + v.name : ""}.`, `OIB ${r.web?.identity?.oib} is an active VAT number in the EU VIES system${v.name ? ": " + v.name : ""}.`);
 
   // Registration
   const ageDays = reg?.created ? (Date.now() - new Date(reg.created)) / 864e5 : null;
@@ -103,6 +108,9 @@ export function findings(r, lang = "hr") {
     else if (es.dmarc_policy === "none") add("upozorenje", "E-mail", "DMARC samo prati (p=none) i ne blokira lažne mailove.", "DMARC only monitors (p=none) and does not block forged mail.");
     else add("ok", "E-mail", `DMARC je postavljen na p=${es.dmarc_policy}.`, `DMARC is set to p=${es.dmarc_policy}.`);
     if (es.spf_all === "+") add("upozorenje", "E-mail", "SPF završava s +all i dopušta slanje s bilo kojeg servera.", "SPF ends with +all and allows sending from any server.");
+    if (es.spf_permerror) add("upozorenje", "E-mail", `SPF traži ${es.spf_lookups} DNS upita, a dopušteno je najviše 10 (RFC 7208). Primatelji ga mogu smatrati neispravnim i odbiti mail.`,
+      `SPF needs ${es.spf_lookups} DNS lookups, and at most 10 are allowed (RFC 7208). Receivers may treat it as broken and reject the mail.`);
+    if (es.dane?.validated) add("ok", "E-mail", `Mail server ${es.dane.mx} ima DANE (TLSA zapis potvrđen DNSSEC-om).`, `The mail server ${es.dane.mx} has DANE (a TLSA record validated by DNSSEC).`);
     if (!es.dkim_selectors_found.length) add("info", "E-mail", "DKIM potpis nije pronađen među uobičajenim nazivima (možda koristi drugi naziv).", "No DKIM signature was found under the common selector names (it may use another name).");
   } else if (es && !dns.mx?.length && !es.spf) {
     add("info", "E-mail", "Domena ne prima mail. Preporuka je SPF \"v=spf1 -all\" da se spriječi lažno slanje.", "The domain does not receive mail. An SPF record \"v=spf1 -all\" is recommended to stop forged sending.");
@@ -117,7 +125,14 @@ export function findings(r, lang = "hr") {
     const risky = (h.ports || []).filter((p) => p.risky);
     const list = risky.map((p) => `${p.port} (${en ? RISKY_EN[p.port] || RISKY_PORTS[p.port] : RISKY_PORTS[p.port]})`).join(", ");
     if (risky.length) add("kritično", "Server", `Na ${h.ip} su s interneta dostupni rizični servisi: ${list}.`, `Risky services on ${h.ip} are reachable from the internet: ${list}.`);
-    if (h.known_cve_count > 0) add("upozorenje", "Server", `Shodan za ${h.ip} navodi ${h.known_cve_count} poznatih ranjivosti (CVE) u softveru servera.`, `Shodan lists ${h.known_cve_count} known vulnerabilities (CVE) in the server software on ${h.ip}.`);
+    // KEV: CISA's list of vulnerabilities attackers are known to exploit. Shodan infers CVEs from software
+    // versions, so this stays a warning, but those come first in the text.
+    if (h.kev_cves?.length) add("upozorenje", "Server", `Shodan za ${h.ip} navodi ${h.known_cve_count} poznatih ranjivosti, od toga ${h.kev_cves.length} s CISA-ina popisa ranjivosti koje se aktivno iskorištavaju (${h.kev_cves.slice(0, 5).join(", ")}).`,
+      `Shodan lists ${h.known_cve_count} known vulnerabilities on ${h.ip}, ${h.kev_cves.length} of them on CISA's list of vulnerabilities exploited in the wild (${h.kev_cves.slice(0, 5).join(", ")}).`);
+    else if (h.known_cve_count > 0) add("upozorenje", "Server", `Shodan za ${h.ip} navodi ${h.known_cve_count} poznatih ranjivosti (CVE) u softveru servera.`, `Shodan lists ${h.known_cve_count} known vulnerabilities (CVE) in the server software on ${h.ip}.`);
+    // RPKI: the AS announcing this address block is not the one its owner authorised (hijack or misconfiguration).
+    if (h.rpki && h.rpki.startsWith("invalid")) add("upozorenje", "Hosting", `Ruta za ${h.ip} (${h.prefix}, AS${h.asn}) nije valjana prema RPKI-ju: objavljuje je mreža koja za to nema ovlaštenje. To može biti pogreška ili otmica rute.`,
+      `The route for ${h.ip} (${h.prefix}, AS${h.asn}) is RPKI-invalid: it is announced by a network that is not authorised to. This can be a mistake or a route hijack.`);
   }
   const cdns = [...new Set((hosting || []).map((h) => h.cdn).filter(Boolean))].join(", ");
   if (cdns) add("ok", "Hosting", `Stvarni server skriven je iza CDN-a (${cdns}).`, `The real server is hidden behind a CDN (${cdns}).`);
@@ -156,6 +171,9 @@ export function summarize(domain, r, lang = "hr") {
     vlasnik: reg?.registrant?.organization || (id?.company_name ? `${id.company_name} (${en ? "per website" : "prema web stranici"})`
       : reg?.registrant?.hidden ? (en ? "hidden (GDPR / privacy)" : "skriven (GDPR / privatnost)") : en ? "unknown" : "nepoznat"),
     oib: id?.oib || null,
+    sluzbeni_naziv: r.entity?.vies?.valid ? r.entity.vies.name : null,
+    lei: r.entity?.gleif?.lei || null,
+    tranco_rang: r.extras?.tranco?.rank || null,
     drzava_vlasnika: reg?.registrant?.country || null,
     registrar: reg?.registrar || null,
     starost_domene: ageText(reg?.created, en),
@@ -180,7 +198,7 @@ export function assemble(domain, p, started = Date.now(), lang = "hr") {
     return { ...base, sazetak: { registrirana: false }, nalazi: [{ razina: "info", podrucje: en ? "Domain" : "Domena", tekst: en ? "The domain is not registered." : "Domena nije registrirana." }] };
   }
   const cert = p.cert_live ? { ...(p.cert && !p.cert.error ? p.cert : {}), current: p.cert_live } : p.cert;
-  const report = { registry: p.registry, dns: p.dns, hosting: p.hosting, cert, subdomains: p.subs, history: p.history, web: p.web, reputation: p.reputation };
+  const report = { registry: p.registry, dns: p.dns, hosting: p.hosting, cert, subdomains: p.subs, history: p.history, web: p.web, reputation: p.reputation, entity: p.entity, extras: p.extras };
   const nalazi = findings(report, lang);
   return { ...base, sazetak: summarize(domain, report, lang), sigurnost: score(nalazi), nalazi, ...report, napomena: en ? NOTE_EN : NAPOMENA };
 }

@@ -18,7 +18,7 @@ function v4Public(ip) {
 }
 
 // Expands an IPv6 address to 8 numbers (handles "::" and an embedded IPv4 tail).
-function v6parts(ip) {
+export function v6parts(ip) {
   let s = ip.toLowerCase().replace(/^\[|\]$/g, "").split("%")[0];
   const tail = s.match(/(\d+\.\d+\.\d+\.\d+)$/);
   if (tail) {

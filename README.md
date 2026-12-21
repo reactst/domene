@@ -9,15 +9,17 @@ The current version is 1.0.0. [CHANGELOG.md](CHANGELOG.md) lists the changes.
 
 | Area | Data | Source |
 |---|---|---|
-| Domain | registrar, dates, owner (if public), DNSSEC | RDAP; WHOIS for .hr (whois.dns.hr) |
+| Domain | registrar, dates, owner (if public), DNSSEC | RDAP (IANA bootstrap, plus the official servers of .rs, .de, .ch and .li); WHOIS for .hr (whois.dns.hr) |
 | Who is behind it | company name, OIB (validated by its check digit), address, emails, phones, social profiles | home page + contact/imprint/about pages, JSON-LD |
-| Email | provider, SPF, DMARC, DKIM, MTA-STS, TLS-RPT, BIMI, who may send on the domain's behalf | DNS |
-| DNS | name servers, CAA, DNSSEC, service verifications (Google, Meta, Microsoft…) | DNS over HTTPS |
-| SSL | issuer, expiry, protocol, wildcard, every subdomain in the CT logs | live TLS connection (Node), Certspotter |
-| Server | ASN, network owner, country, CDN, open ports, number of known CVEs, other domains on the same IP | Team Cymru, RIR RDAP; Shodan InternetDB and HackerTarget only with `NONCOMMERCIAL_SOURCES` |
+| Official records | active EU VAT number with the registered name and address (legal entities only), LEI and BIC, link to the register of sole traders | EU VIES, GLEIF |
+| Email | provider, SPF with its DNS-lookup count (max 10), DMARC, DKIM, MTA-STS, TLS-RPT, BIMI logo and VMC, DANE for the main mail server, who may send on the domain's behalf | DNS |
+| DNS | name servers, CAA, DNSSEC, HTTPS record (HTTP/3, ECH), service verifications (Google, Meta, Microsoft…) | DNS over HTTPS |
+| SSL | issuer, expiry, protocol, wildcard, every subdomain in the CT logs | live TLS connection (Node), Certspotter, crt.sh when Certspotter is unavailable |
+| Server | ASN, network owner, country, CDN, route origin (RPKI), abuse contact, network type and exchanges (CIX first), IPv4 and IPv6; open ports, known CVEs and those exploited in the wild, other domains on the same IP | Team Cymru, RIR RDAP, RIPEstat, PeeringDB, CISA KEV; Shodan InternetDB and HackerTarget only with `NONCOMMERCIAL_SOURCES` |
 | Website | technologies (CMS, analytics, chat, payments, cookies…), outdated WordPress/PHP/jQuery, security headers, HTTPS redirect | the site itself, api.wordpress.org, endoflife.date |
+| Standards and reputation | security.txt, verified Android/iOS apps, HSTS preload, MDN HTTP Observatory grade, Tranco rank, green hosting; links to urlscan.io and, for .hr, the HAW web archive | the site's /.well-known files, hstspreload.org, MDN, Tranco, Green Web Foundation |
 | History | first and last snapshot of the site | Wayback Machine |
-| Reputation | phishing and malware lists | Phishing Army, Spamhaus, Google Safe Browsing and URLhaus only with `NONCOMMERCIAL_SOURCES` |
+| Reputation | phishing, malware and botnet lists, hijacked networks | Phishing Army, Spamhaus (DBL/ZEN and DROP), Google Safe Browsing, URLhaus and Feodo Tracker only with `NONCOMMERCIAL_SOURCES` |
 
 ## Running it
 
@@ -123,10 +125,14 @@ The free tiers of some sources allow only non-commercial use, so they are **off 
 | Google Safe Browsing (v5) | non-commercial use only; Google points commercial users to Web Risk | Google's malware and phishing list |
 | abuse.ch URLhaus | free under fair use; abuse.ch terms bar commercial use without a licence (Spamhaus) | malware URL database |
 | Spamhaus DBL/ZEN (DNS) | free only for low-volume, non-commercial use | Spamhaus domain and IP lists |
+| Spamhaus DROP | free list; treated as non-commercial to be safe | hijacked and criminal-run networks |
+| abuse.ch Feodo Tracker | abuse.ch terms, as for URLhaus | botnet command-and-control servers |
 
 `NONCOMMERCIAL_SOURCES = "1"` turns them on. The copy at domene.gintech.hr sets it in `wrangler.toml`: the tool is open source, free, and has no ads, paid plans or paid API. If you run your own copy, set it only if your use is non-commercial too, or once you hold a commercial licence or written permission from each provider (Shodan membership or API plan, Spamhaus/abuse.ch commercial API, Google Web Risk). The page then shows "off: the source is free for non-commercial use only" in place of those results.
 
-The other sources allow this use: RDAP and WHOIS of the registries (queried one domain at a time, on a user's request, without storing or bulk-collecting the data), DNS over HTTPS (Cloudflare), Certspotter (SSLMate free tier), Team Cymru and RIR RDAP, the Wayback Machine, endoflife.date, the WordPress.org API, IANA and Google PageSpeed Insights (with an API key). Check each provider's terms again before you change what the tool asks them, and whenever you add a source.
+The other sources allow this use: RDAP and WHOIS of the registries (queried one domain at a time, on a user's request, without storing or bulk-collecting the data), DNS over HTTPS (Cloudflare), Certspotter (SSLMate free tier), Team Cymru and RIR RDAP, the Wayback Machine, endoflife.date, the WordPress.org API, IANA, Google PageSpeed Insights (with an API key), EU VIES (the Commission's public VAT check), GLEIF (CC0), RIPEstat (free; the tool names itself with `sourceapp`), PeeringDB (anonymous lookups; concurrent ones for one AS share a request), CISA KEV (public domain), Tranco (research list, free), hstspreload.org, MDN HTTP Observatory, the Green Web Foundation API and crt.sh. urlscan.io and the HAW archive are only linked, not queried. The registries' RDAP terms (DENIC, SWITCH and others) allow technical and administrative lookups but not advertising; the tool asks about one domain at a time, when a user requests it, and stores nothing.
+
+For a sole trader or a person, VIES returns the owner's own name and often a home address. The tool keeps only whether the VAT number is active and shows VIES's name and address for legal entities (d.o.o., d.d., institutions) only. Check each provider's terms again before you change what the tool asks them, and whenever you add a source.
 
 Spamhaus only answers through a DNS resolver that is not public, such as your ISP's. It refuses queries over 1.1.1.1 or 8.8.8.8, and the tool reports that.
 

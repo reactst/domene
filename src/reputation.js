@@ -1,10 +1,46 @@
 // Reputation: phishing/malware blocklists.
-// Phishing Army, Google Safe Browsing and abuse.ch URLhaus are free only for non-commercial use, so
+// Phishing Army, Google Safe Browsing and abuse.ch URLhaus and Feodo Tracker are free only for non-commercial use, so
 // they run only with NONCOMMERCIAL_SOURCES=1 (and, for the last two, their keys). So do the Spamhaus DNS
-// lists, whose free use is limited to low-volume, non-commercial queries. Optional: Spamhaus DBL/ZEN through a
+// lists and the Spamhaus DROP list, whose free use is limited to non-commercial use. Optional: Spamhaus DBL/ZEN through a
 // non-public resolver (Spamhaus refuses queries that come through public DNS such as 1.1.1.1).
 import { fetchRaw, fetchJson } from "./lib.js";
 import { LICENCE_OFF } from "./hosting.js";
+import { isPublicIp, v6parts } from "./netguard.js";
+
+// Lists loaded whole and kept for 6 hours (shared between concurrent checks; failures are not kept).
+const lists = new Map();
+function cachedList(url, parse) {
+  const hit = lists.get(url);
+  if (hit && Date.now() - hit.at < 6 * 3600e3) return hit.p;
+  const p = fetchRaw(url, {}, 15000).then((r) => (r.ok ? r.text() : Promise.reject(new Error("lista nedostupna")))).then(parse);
+  lists.set(url, { p, at: Date.now() });
+  p.catch(() => lists.delete(url));
+  return p;
+}
+
+// abuse.ch Feodo Tracker: IP addresses of botnet command-and-control servers.
+const feodo = () => cachedList("https://feodotracker.abuse.ch/downloads/ipblocklist.json",
+  (t) => new Map(JSON.parse(t).map((x) => [x.ip_address, x.malware || null])));
+
+// Spamhaus DROP: hijacked or criminal-run address blocks ("don't route or peer"), IPv4 and IPv6, one JSON
+// object per line.
+const ipBits = (ip) => {
+  if (/^\d+\.\d+\.\d+\.\d+$/.test(ip)) return { v: 4, n: BigInt(ip.split(".").reduce((a, o) => a * 256 + Number(o), 0)) };
+  const p = v6parts(ip);
+  return p ? { v: 6, n: p.reduce((a, x) => (a << 16n) + BigInt(x), 0n) } : null;
+};
+const parseDrop = (t) => t.split("\n").map((l) => { try { return JSON.parse(l); } catch { return null; } })
+  .filter((x) => x?.cidr).map((x) => { const [base, bits] = x.cidr.split("/"); const b = ipBits(base); return b && { ...b, bits: Number(bits), sbl: x.sblid, cidr: x.cidr }; }).filter(Boolean);
+const drop = () => Promise.all([
+  cachedList("https://www.spamhaus.org/drop/drop_v4.json", parseDrop),
+  cachedList("https://www.spamhaus.org/drop/drop_v6.json", parseDrop).catch(() => []),
+]).then(([a, b]) => [...a, ...b]);
+function inDrop(ranges, ip) {
+  const b = ipBits(ip);
+  if (!b) return null;
+  const width = b.v === 4 ? 32 : 128;
+  return ranges.find((r) => r.v === b.v && r.n >> BigInt(width - r.bits) === b.n >> BigInt(width - r.bits)) || null;
+}
 
 let phishSet = null, phishLoaded = 0;
 async function phishingArmy() {
@@ -79,25 +115,32 @@ async function spamhaus(domain, ips, resolve4) {
 
 export async function reputationReport(domain, ips, { env = {}, resolve4, noncommercial = false } = {}) {
   const off = { checked: false, note: LICENCE_OFF };
-  const [pa, gsb, uh, sh] = await Promise.all([
+  const pub = ips.filter(isPublicIp);
+  const [pa, gsb, uh, sh, fd, dr] = await Promise.all([
     !noncommercial ? off : phishingArmy().then((s) => ({ checked: true, listed: s.has(domain) || s.has(`www.${domain}`) })).catch((e) => ({ checked: false, error: e.message })),
     !noncommercial ? off : env.GSB_API_KEY ? googleSafeBrowsing(domain, env.GSB_API_KEY) : { checked: false, note: "potreban besplatni ključ (GSB_API_KEY)" },
     !noncommercial ? off : env.ABUSECH_AUTH_KEY ? urlhaus(domain, env.ABUSECH_AUTH_KEY) : { checked: false, note: "potreban besplatni ključ (ABUSECH_AUTH_KEY)" },
-    !noncommercial ? off : resolve4 ? spamhaus(domain, ips, resolve4) : { checked: false, note: "nije dostupno u ovom okruženju" },
+    !noncommercial ? off : resolve4 ? spamhaus(domain, ips.filter((ip) => !ip.includes(":")), resolve4) : { checked: false, note: "nije dostupno u ovom okruženju" },
+    !noncommercial ? off : feodo().then((m) => { const hits = pub.filter((ip) => m.has(ip)); return { checked: true, listed: hits.length > 0, ips: hits, malware: [...new Set(hits.map((ip) => m.get(ip)).filter(Boolean))] }; })
+      .catch((e) => ({ checked: false, error: e.message })),
+    !noncommercial ? off : drop().then((r) => { const hits = pub.map((ip) => ({ ip, r: inDrop(r, ip) })).filter((x) => x.r); return { checked: true, listed: hits.length > 0, ips: hits.map((x) => x.ip), ranges: hits.map((x) => `${x.r.cidr} (${x.r.sbl})`) }; })
+      .catch((e) => ({ checked: false, error: e.message })),
   ]);
   const listedIn = [
     pa.listed && "Phishing Army (PhishTank, OpenPhish, CERT.PL…)",
     uh.listed && "URLhaus (malware)",
     sh.domain_listed && `Spamhaus DBL (${sh.domain_reasons.join(", ")})`,
     sh.ips_listed?.length && `Spamhaus ZEN (IP ${sh.ips_listed.join(", ")})`,
+    fd.listed && `Feodo Tracker (botnet C&C: ${fd.ips.join(", ")}${fd.malware?.length ? ", " + fd.malware.join(", ") : ""})`,
+    dr.listed && `Spamhaus DROP (${dr.ranges.join(", ")})`,
   ].filter(Boolean);
-  const checkedAny = [pa, gsb, uh, sh].some((s) => s.checked);
+  const checkedAny = [pa, gsb, uh, sh, fd, dr].some((s) => s.checked);
   return {
     // null: no list was checked, so nothing can be said either way.
     clean: checkedAny ? listedIn.length === 0 && !gsb.listed : null,
     listed_in: listedIn,
     // Kept apart from listed_in: Google's matches must be worded as suspected, with Google's advisory.
     google_suspected: gsb.listed ? gsb.threats : [],
-    sources: { phishing_army: pa, google_safe_browsing: gsb, urlhaus: uh, spamhaus: sh },
+    sources: { phishing_army: pa, google_safe_browsing: gsb, urlhaus: uh, spamhaus: sh, feodo_tracker: fd, spamhaus_drop: dr },
   };
 }

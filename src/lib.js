@@ -87,7 +87,7 @@ export const safe = (p) => p.catch((e) => ({ error: String((e && e.message) || e
 export const unquote = (t) => t.replace(/^"|"$/g, "").replace(/" "/g, "");
 export const daysUntil = (d) => (d ? Math.floor((new Date(d) - Date.now()) / 864e5) : null);
 
-const TYPES = { A: 1, NS: 2, CNAME: 5, SOA: 6, MX: 15, TXT: 16, AAAA: 28, DS: 43, DNSKEY: 48, HTTPS: 65, CAA: 257 };
+const TYPES = { A: 1, NS: 2, CNAME: 5, SOA: 6, MX: 15, TXT: 16, AAAA: 28, DS: 43, DNSKEY: 48, TLSA: 52, HTTPS: 65, CAA: 257 };
 
 // Returns { q(name, type) → string[], full(name, type) → raw JSON } using DoH JSON endpoints.
 // Accepts one URL or a list. Until one endpoint has answered, queries go one at a time, so a blocked

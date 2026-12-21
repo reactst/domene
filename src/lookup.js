@@ -13,7 +13,8 @@ import { liveCert, historyReport, certReport } from "./certs.js";
 import { ipReport } from "./hosting.js";
 import { reputationReport } from "./reputation.js";
 import { webReport } from "./web.js";
-import { corsParts } from "./parts.js";
+import { entityReport, extrasReport } from "./extras.js";
+import { corsParts, pickIps } from "./parts.js";
 import { normalizeDomain, assemble } from "./report.js";
 
 export { normalizeDomain };
@@ -23,14 +24,18 @@ export async function serverPart(input, opts = {}) {
   const { whois, tls, resolve4, env = {}, dohUrl = DEFAULT_DOH } = opts;
   const domain = normalizeDomain(input);
   const dns = makeDns(dohUrl);
-  const [registry, web, history, live, a] = await Promise.all([
-    safe(registryReport(domain, { whois })), safe(webReport(domain)), safe(historyReport(domain)),
-    tls ? tls(domain).catch(() => null) : null, dns.q(domain, "A"),
+  const webP = safe(webReport(domain));
+  const [registry, web, history, live, a, aaaa, extras, entity] = await Promise.all([
+    safe(registryReport(domain, { whois })), webP, safe(historyReport(domain)),
+    tls ? tls(domain).catch(() => null) : null, dns.q(domain, "A"), dns.q(domain, "AAAA"),
+    safe(extrasReport(domain)),
+    // VIES and GLEIF need the OIB and name the website states.
+    webP.then((w) => safe(entityReport(w?.identity))),
   ]);
   if (registry?.registered === false) return { domain, registry };
   // Blocklists also check the site's IPs, so the server resolves them itself.
-  const reputation = await safe(reputationReport(domain, [...new Set(a)].slice(0, 3), { env, resolve4, noncommercial: opts.noncommercial === true }));
-  return { domain, registry, web, history, cert_live: liveCert(live), reputation };
+  const reputation = await safe(reputationReport(domain, [...new Set(a)].slice(0, 3).concat([...new Set(aaaa)].slice(0, 2)), { env, resolve4, noncommercial: opts.noncommercial === true }));
+  return { domain, registry, web, history, cert_live: liveCert(live), reputation, entity, extras };
 }
 
 export async function corsPart(input, opts = {}) {
@@ -40,14 +45,15 @@ export async function corsPart(input, opts = {}) {
   return { domain, dns, cert, hosting, subs };
 }
 
-// The network part of the CORS checks without the DNS-heavy work (about 20 outside requests, well under a
+// The network part of the CORS checks without the DNS-heavy work (about 30 outside requests, well under a
 // Worker's subrequest limit): certificates from CT logs, and for the site's IPs the owner (RIR RDAP, Team
 // Cymru), Shodan InternetDB and HackerTarget. The page pairs it with dnsParts in the browser.
 export async function netPart(input, opts = {}) {
   const domain = normalizeDomain(input);
   const dns = makeDns(opts.dohUrl || DEFAULT_DOH);
   const certP = safe(certReport(domain));
-  const ips = [...new Set(await dns.q(domain, "A"))].slice(0, 3);
+  const [v4, v6] = await Promise.all([dns.q(domain, "A"), dns.q(domain, "AAAA")]);
+  const ips = pickIps(v4, v6);
   const hosting = await Promise.all(ips.map((ip, i) => safe(ipReport(ip, { dns, withReverse: (opts.reverseIp ?? true) && i === 0, noncommercial: opts.noncommercial === true }))));
   return { domain, cert: await certP, hosting };
 }

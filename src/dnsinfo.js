@@ -1,4 +1,5 @@
-// DNS: records, providers, e-mail security (SPF, DMARC, DKIM, MTA-STS, TLS-RPT, BIMI), DNSSEC and CAA.
+// DNS: records, providers, e-mail security (SPF with its DNS-lookup count, DMARC, DKIM, MTA-STS, TLS-RPT,
+// BIMI, DANE for the main mail server), HTTPS record (HTTP/3, ECH), DNSSEC and CAA.
 import { unquote, fetchTarget, readTextCapped, uniq, IN_BROWSER } from "./lib.js";
 
 const PROVIDERS = {
@@ -28,6 +29,33 @@ const providerFor = (list, hosts) => {
   return null;
 };
 
+// RFC 7208 §4.6.4: evaluating SPF may cause at most 10 DNS lookups (include, a, mx, ptr, exists, redirect),
+// counted across all nested includes; more is a permanent error and receivers may reject the mail.
+// Bounded: at most 25 nested records are fetched, and a loop is not followed twice.
+async function spfLookups(record, dns, seen = new Set(), budget = { left: 25 }) {
+  let n = 0;
+  for (const term of record.split(/\s+/).slice(1)) {
+    const m = term.match(/^[+~?-]?(include|a|mx|ptr|exists|redirect)(?=$|[:=\/])(?:[:=]([^\/\s]+))?/i); // "a" must not match "all"
+    if (!m) continue;
+    n++;
+    const kind = m[1].toLowerCase();
+    if ((kind === "include" || kind === "redirect") && m[2] && !m[2].includes("%") && !seen.has(m[2]) && budget.left-- > 0) {
+      seen.add(m[2]);
+      const sub = (await dns.q(m[2], "TXT")).map(unquote).find((t) => t.startsWith("v=spf1"));
+      if (sub) n += await spfLookups(sub, dns, seen, budget);
+    }
+  }
+  return n;
+}
+
+// HTTPS record (RFC 9460): "1 . alpn=h3,h2 ech=…". AliasMode (priority 0) carries no parameters.
+function httpsRecord(rows) {
+  const rec = rows.find((r) => !/^0\s/.test(r));
+  if (!rec) return { present: rows.length > 0, http3: false, ech: false };
+  const alpn = (rec.match(/alpn="?([^"\s]+)/) || [])[1] || "";
+  return { present: true, http3: alpn.split(",").includes("h3"), ech: /\bech=/.test(rec) };
+}
+
 export async function dnsReport(domain, dns) {
   const [a, aaaa, mx, ns, txt, dmarc, wwwCname, ds, caa, mtaSts, tlsRpt, bimi, soaFull] = await Promise.all([
     dns.q(domain, "A"), dns.q(domain, "AAAA"), dns.q(domain, "MX"), dns.q(domain, "NS"), dns.q(domain, "TXT"),
@@ -35,6 +63,7 @@ export async function dnsReport(domain, dns) {
     dns.q(`_mta-sts.${domain}`, "TXT"), dns.q(`_smtp._tls.${domain}`, "TXT"), dns.q(`default._bimi.${domain}`, "TXT"),
     dns.full(domain, "A"),
   ]);
+  const httpsRows = await dns.q(domain, "HTTPS");
   const dkimHits = (await Promise.all(DKIM_SELECTORS.map(async (s) => {
     const r = (await dns.q(`${s}._domainkey.${domain}`, "TXT")).map(unquote).join("");
     return /p=/.test(r) || /v=DKIM1/i.test(r) ? s : null;
@@ -56,6 +85,11 @@ export async function dnsReport(domain, dns) {
     mtaStsMode = pol ? (pol.match(/mode:\s*(\w+)/i) || [])[1] || "nepoznato" : IN_BROWSER ? "uključen" : "zapis postoji, politika nedostupna";
   }
   const bimiRec = bimi.map(unquote).find((t) => /v=BIMI1/i.test(t)) || null;
+  const bimiTag = (k) => (bimiRec?.match(new RegExp(`(?:^|;)\\s*${k}=([^;\\s]*)`, "i")) || [])[1] || null;
+  const spfCount = spf ? await spfLookups(spf, dns) : null;
+  // DANE: a TLSA record for SMTP on the main mail server, trusted only when the answer is DNSSEC-validated.
+  const tlsaFull = mxHosts[0] ? await dns.full(`_25._tcp.${mxHosts[0]}`, "TLSA").catch(() => null) : null;
+  const tlsa = (tlsaFull?.Answer || []).filter((x) => x.type === 52);
 
   const verifications = uniq(txts.map((t) => (t.match(/^([a-z0-9-]+?)-(?:site-|domain-)?verification=/i) || t.match(/^(MS)=ms\d+/) || [])[1]?.toLowerCase()));
   const caaIssuers = uniq(caa.map((c) => (c.match(/issue(?:wild)?\s+"?([^";\s]+)/i) || [])[1]));
@@ -96,7 +130,11 @@ export async function dnsReport(domain, dns) {
       mta_sts: mtaStsMode,
       tls_rpt: tlsRpt.some((t) => /v=TLSRPTv1/i.test(unquote(t))),
       bimi: bimiRec,
+      bimi_logo: bimiTag("l"), bimi_vmc: bimiTag("a"),
+      spf_lookups: spfCount, spf_permerror: spfCount != null && spfCount > 10,
+      dane: mxHosts[0] ? { mx: mxHosts[0], tlsa: tlsa.length > 0, validated: tlsa.length > 0 && !!tlsaFull?.AD } : null,
     },
+    https_record: httpsRecord(httpsRows),
     dnssec: { signed: ds.length > 0, validated: !!soaFull?.AD },
     caa: { present: caa.length > 0, allowed_issuers: caaIssuers },
     verified_services: verifications,

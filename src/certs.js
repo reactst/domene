@@ -18,11 +18,25 @@ export function liveCert(live) {
   } : null;
 }
 
+// crt.sh (Sectigo's public CT search), used when Certspotter is unavailable or over its limit. Its rows are
+// turned into Certspotter's shape. Only certificates that have not expired, as Certspotter returns.
+async function crtSh(domain) {
+  const rows = await fetchJson(`https://crt.sh/?q=${encodeURIComponent(domain)}&output=json&exclude=expired`, {}, 15000);
+  if (!Array.isArray(rows)) return null;
+  return rows.slice(0, 2000).map((r) => ({
+    dns_names: String(r.name_value || "").split("\n").map((n) => n.trim().toLowerCase()).filter(Boolean),
+    not_before: r.not_before ? r.not_before + "Z" : null, not_after: r.not_after ? r.not_after + "Z" : null,
+    issuer: { name: r.issuer_name || "" },
+  }));
+}
+
 export async function certReport(domain, { tls } = {}) {
-  const [ct, live] = await Promise.all([
+  const [spotter, live] = await Promise.all([
     fetchJson(`https://api.certspotter.com/v1/issuances?domain=${domain}&include_subdomains=true&expand=dns_names&expand=issuer`, {}, 12000),
     tls ? tls(domain).catch(() => null) : null,
   ]);
+  const ct = Array.isArray(spotter) ? spotter : await crtSh(domain).catch(() => null);
+  const ctSource = Array.isArray(spotter) ? "Certspotter" : Array.isArray(ct) ? "crt.sh" : null;
 
   const issuances = Array.isArray(ct) ? ct : [];
   const names = uniq(issuances.flatMap((i) => i.dns_names || []).map((n) => n.toLowerCase()));
@@ -52,6 +66,7 @@ export async function certReport(domain, { tls } = {}) {
   return {
     current,
     ct_available: Array.isArray(ct),
+    ct_source: ctSource,
     issued_last_period: issuances.length,
     issuers,
     wildcard,

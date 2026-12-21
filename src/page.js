@@ -154,6 +154,20 @@ const BROWSER_CHECKS = "__BROWSER_CHECKS__";
 // true only when the operator set NONCOMMERCIAL_SOURCES=1 (sources free for non-commercial use only).
 const NONCOMMERCIAL = "__NONCOMMERCIAL__";
 const EN = {
+  "Standardi, ugled i arhive": "Standards, reputation and archives", "EU VIES (PDV)": "EU VIES (VAT)", "aktivan PDV broj": "active VAT number",
+  "nije u EU sustavu PDV-a (česta pojava kod obrta i malih tvrtki)": "not in the EU VAT system (common for sole traders and small firms)",
+  "LEI (GLEIF)": "LEI (GLEIF)", "Obrtni registar": "Register of sole traders", "pretraži obrt": "search the register",
+  "SPF DNS upiti": "SPF DNS lookups", "DANE (TLSA za mail server)": "DANE (TLSA for the mail server)", "TLSA postoji, ali nije potvrđen DNSSEC-om": "TLSA present, but not validated by DNSSEC",
+  "logo": "logo", "VMC certifikat": "VMC certificate", "CT logovi": "CT logs", "nedostupni": "unavailable",
+  "Ruta (RPKI)": "Route (RPKI)", "valjana": "valid", "nije valjana": "invalid", "bez ROA zapisa": "no ROA",
+  "Vrsta mreže (PeeringDB)": "Network type (PeeringDB)", " internetskih čvorišta": " internet exchanges", "Prijava zloupotrebe": "Abuse contact",
+  "Aktivno iskorištavane (CISA KEV)": "Exploited in the wild (CISA KEV)", "HTTP/3 i ECH (HTTPS zapis)": "HTTP/3 and ECH (HTTPS record)",
+  "bez HTTP/3": "no HTTP/3", "bez ECH": "no ECH", "HSTS preload": "HSTS preload", "na popisu preglednika": "on the browsers' list",
+  "čeka uvrštenje": "pending", "nije na popisu": "not on the list", "valjan": "valid", "istekao ili bez datuma isteka": "expired or without an expiry date",
+  "Mobilne aplikacije (potvrđene)": "Mobile apps (verified)", "Tranco rang (popularnost)": "Tranco rank (popularity)",
+  "nije među milijun najposjećenijih": "not among the top million", "Zeleni hosting": "Green hosting", "nije potvrđen": "not confirmed",
+  "Javna skeniranja i arhive": "Public scans and archives", "HAW (NSK) arhiva hrvatskog weba": "HAW (NSK) Croatian web archive",
+  "Feodo Tracker (botnet C&C)": "Feodo Tracker (botnet C&C)", "Spamhaus DROP (otete mreže)": "Spamhaus DROP (hijacked networks)",
   "da": "yes", "ne": "no", "PROVJERAVAM…": "CHECKING…", "PROVJERI": "CHECK", "+ još ": "+ ",
   "KRITIČNO": "CRITICAL", "UPOZORENJE": "WARNING", "U REDU": "OK",
   "Vlasnik": "Owner", "OIB": "OIB (HR company ID)", "Starost domene": "Domain age", "Web postoji od": "Website since",
@@ -234,7 +248,9 @@ const GRADE = { A: "#5cc895", B: "#9bd36a", C: "#e8c25a", D: "#f29a5f", F: "#f27
 const SUM = { vlasnik: "Vlasnik", oib: "OIB", registrar: "Registrar", starost_domene: "Starost domene", web_od: "Web postoji od",
   hosting: "Hosting", lokacija_servera: "Lokacija servera", dns: "DNS", email: "E-mail usluga", ssl: "SSL", platforma: "Platforma", poddomene: "Poddomene" };
 
-const TITLES = { who: "Tko stoji iza", domain: "Domena", mail: "E-mail", cert: "SSL certifikat", subs: "Poddomene", host: "Server i hosting", web: "Web stranica", lists: "Crne liste" };
+const TITLES = { who: "Tko stoji iza", domain: "Domena", mail: "E-mail", cert: "SSL certifikat", subs: "Poddomene", host: "Server i hosting", web: "Web stranica", std: "Standardi, ugled i arhive", lists: "Crne liste" };
+// A link to an outside page, its address and label escaped.
+const ext = (url, label) => url ? '<a href="' + esc(url) + '" target="_blank" rel="noopener nofollow">' + esc(label) + '</a>' : "–";
 const wait = (title) => '<h2>' + t(title) + '</h2><div class="wait"><span class="dot"></span>' + t("Provjeravam…") + '</div>';
 
 // Lighthouse (PageSpeed Insights): only on request, per strategy; the server needs lh_ticket from /api/server.
@@ -276,6 +292,7 @@ function render(j, pending = new Set()) {
   const s = j.sazetak, sig = j.sigurnost;
   if (s.registrirana === false) return '<div class="head"><div><div class="dom">' + esc(j.domain) + '</div><div class="sub">' + t("Domena nije registrirana.") + '</div></div></div>';
   const id = j.web?.identity || {}, reg = j.registry || {}, dns = j.dns || {}, es = dns.email_security || {}, cert = j.cert || {}, web = j.web || {}, rep = j.reputation || {};
+  const ent = j.entity || {}, ex = j.extras || {};
   const crit = j.nalazi.filter((n) => n.razina === "kritično").length, warn = j.nalazi.filter((n) => n.razina === "upozorenje").length;
   const done = 5 - pending.size;
   let h = pending.size
@@ -308,6 +325,10 @@ function render(j, pending = new Set()) {
     [t("Tvrtka (sa stranice)"), esc(id.company_name)],
     [t("OIB"), id.oib ? esc(id.oib) + ' · <a href="https://sudreg.pravosudje.hr/" target="_blank" rel="noopener">' + t("Sudski registar") + '</a>' : null],
     [t("Adresa"), esc(id.address)],
+    ent.vies?.checked ? [t("EU VIES (PDV)"), ent.vies.valid ? '<span class="yes">' + t("aktivan PDV broj") + '</span> · ' + esc(ent.vies.vat_number) + (ent.vies.name ? '<br>' + esc(ent.vies.name) : '') + (ent.vies.address ? '<br><span class="sm">' + esc(ent.vies.address) + '</span>' : '')
+      : t("nije u EU sustavu PDV-a (česta pojava kod obrta i malih tvrtki)")] : null,
+    ent.gleif ? [t("LEI (GLEIF)"), ext(ent.gleif.url, ent.gleif.lei) + ' · ' + esc(ent.gleif.legal_name) + (ent.gleif.bic ? ' · BIC ' + esc(ent.gleif.bic) : '') + ' · ' + esc(ent.gleif.entity_status)] : null,
+    ent.obrt_register_url ? [t("Obrtni registar"), ext(ent.obrt_register_url, t("pretraži obrt"))] : null,
     [t("Banka"), id.banks?.length ? esc(id.banks.join(", ")) : null],
     [t("Vlasnik (registar)"), reg.registrant?.organization ? esc(reg.registrant.organization) : reg.registrant?.hidden ? t("skriven (GDPR)") : "–"],
     [t("Država vlasnika"), esc(reg.registrant?.country)],
@@ -329,13 +350,17 @@ function render(j, pending = new Set()) {
     [t("SPF"), es.spf ? '<span class="mono">' + esc(es.spf) + '</span>' : '<span class="no">' + t("nema") + '</span>'],
     [t("DMARC"), es.dmarc ? '<span class="mono">' + esc(es.dmarc) + '</span>' : '<span class="no">' + t("nema") + '</span>'],
     [t("DKIM"), es.dkim_selectors_found?.length ? chips(es.dkim_selectors_found) : t("nije pronađen među uobičajenim nazivima")],
-    [t("MTA-STS"), es.mta_sts ? esc(tv(es.mta_sts)) : t("nema")], [t("TLS-RPT"), yn(es.tls_rpt)], [t("BIMI (logo u inboxu)"), es.bimi ? '<span class="yes">' + t("da") + '</span>' : t("nema")],
+    [t("SPF DNS upiti"), es.spf_lookups != null ? (es.spf_permerror ? '<span class="no">' + es.spf_lookups + ' / 10</span>' : es.spf_lookups + ' / 10') : "–"],
+    [t("MTA-STS"), es.mta_sts ? esc(tv(es.mta_sts)) : t("nema")], [t("TLS-RPT"), yn(es.tls_rpt)],
+    [t("DANE (TLSA za mail server)"), es.dane ? (es.dane.validated ? '<span class="yes">' + t("da") + '</span>' : es.dane.tlsa ? t("TLSA postoji, ali nije potvrđen DNSSEC-om") : t("nema")) : "–"],
+    [t("BIMI (logo u inboxu)"), es.bimi ? '<span class="yes">' + t("da") + '</span>' + (es.bimi_logo ? ' · ' + ext(es.bimi_logo, t("logo")) : '') + (es.bimi_vmc ? ' · ' + ext(es.bimi_vmc, t("VMC certifikat")) : '') : t("nema")],
   ]);
 
   const c = cert.current;
   h += busy("cert") ? wait(TITLES.cert) : '<h2>' + t("SSL certifikat") + '</h2>' + rows([
     [t("Izdavatelj"), esc(c?.issuer)], [t("Vrijedi do"), c ? date(c.valid_to) + t(' (još ') + c.days_left + t(' dana)') : "–"],
     [t("Protokol"), c?.protocol ? esc(c.protocol) : busy("server") ? t("provjeravam…") : "–"], [t("Wildcard certifikat"), yn(cert.wildcard)],
+    [t("CT logovi"), cert.ct_source ? esc(cert.ct_source) : t("nedostupni")],
   ]);
 
   // Subdomains: from CT logs, checked in DNS. Sensitive ones (dev, admin, remote access) are listed first.
@@ -357,9 +382,13 @@ function render(j, pending = new Set()) {
   h += busy("hosting") ? wait(TITLES.host) : '<h2>' + t("Server i hosting") + '</h2>' + (j.hosting || []).map((x) => rows([
     [t("IP adresa"), '<span class="mono">' + esc(x.ip) + '</span>'], [t("Mreža"), esc(x.as_name || x.network_owner)], [t("ASN"), esc(x.asn)], [t("Država"), esc(x.country)],
     [t("CDN"), x.cdn ? esc(x.cdn) + t(' (stvarni server je skriven)') : t("ne")],
+    x.prefix ? [t("Ruta (RPKI)"), '<span class="mono">' + esc(x.prefix) + '</span> · ' + (x.rpki === "valid" ? '<span class="yes">' + t("valjana") + '</span>' : x.rpki && x.rpki.startsWith("invalid") ? '<span class="no">' + t("nije valjana") + '</span>' : x.rpki ? t("bez ROA zapisa") : "–")] : null,
+    x.peeringdb ? [t("Vrsta mreže (PeeringDB)"), esc(x.peeringdb.type || "–") + (x.peeringdb.traffic ? ' · ' + esc(x.peeringdb.traffic) : '') + ' · ' + x.peeringdb.ix_count + t(" internetskih čvorišta") + (x.peeringdb.cix ? ' · <span class="yes">CIX</span>' : '')] : null,
+    x.abuse_email ? [t("Prijava zloupotrebe"), '<span class="mono">' + esc(x.abuse_email) + '</span>'] : null,
     !x.cdn && !x.shodan_checked ? [t("Otvoreni portovi (Shodan)"), '<span style="color:var(--mute)">' + (x.shodan_note ? esc(tv(x.shodan_note)) : t("nije provjereno (izvor nije dostupan ili ga blokira preglednik)")) + '</span>'] : null,
     x.ports ? [t("Otvoreni portovi (Shodan)"), chips(x.ports.map((p) => ({ label: p.port + (p.service ? " " + p.service : ""), risky: p.risky })), (p) => p.risky)] : null,
-    x.known_cve_count != null ? [t("Poznate ranjivosti (CVE)"), x.known_cve_count ? '<span class="no">' + x.known_cve_count + '</span>' : '<span class="yes">0</span>'] : null,
+    x.known_cve_count != null ? [t("Poznate ranjivosti (CVE)"), x.known_cve_count ? '<span class="no">' + x.known_cve_count + '</span>' + (x.cves?.length ? '<br>' + chipsMore(x.cves, 6) : '') : '<span class="yes">0</span>'] : null,
+    x.kev_cves?.length ? [t("Aktivno iskorištavane (CISA KEV)"), chips(x.kev_cves, () => true)] : null,
     x.same_ip ? [t("Drugih domena na istom IP-u"), x.same_ip.count != null ? x.same_ip.count + (x.same_ip.domains?.length ? '<br>' + chipsMore(x.same_ip.domains, 10) : '') : esc(tv(x.same_ip.note) || "–")] : null,
   ])).join('<div style="height:10px"></div>');
 
@@ -370,6 +399,19 @@ function render(j, pending = new Set()) {
     [t("Sigurnosna zaglavlja"), sh ? '<b>' + sh.grade + '</b> · ' + sh.checks.map((x) => (x.ok ? '<span class="yes">✓</span> ' : '<span class="no">✗</span> ') + esc(x.name)).join(" &nbsp; ") : "–"],
     [t("Tehnologije"), chips((web.technologies || []).map((t) => t.name))],
     [t("Verzije"), (web.version_checks || []).length ? web.version_checks.map((v) => esc(v.software + " " + v.version + " · " + tv(v.status))).join("<br>") : "–"],
+  ]);
+
+  // Website standards, popularity, archives and green hosting (extras.js, on the server).
+  const obs = ex.mdn_observatory, stxt = ex.security_txt, apps = ex.mobile_apps, hp = ex.hsts_preload;
+  h += busy("server") ? wait(TITLES.std) : '<h2>' + t("Standardi, ugled i arhive") + '</h2>' + rows([
+    [t("HTTP/3 i ECH (HTTPS zapis)"), dns.https_record ? yn(dns.https_record.http3, "HTTP/3", t("bez HTTP/3")) + ' · ' + yn(dns.https_record.ech, "ECH", t("bez ECH")) : "–"],
+    [t("HSTS preload"), hp ? (hp.status === "preloaded" ? '<span class="yes">' + t("na popisu preglednika") + '</span>' : hp.status === "pending" ? t("čeka uvrštenje") : t("nije na popisu")) : "–"],
+    [t("MDN HTTP Observatory"), obs ? ext(obs.url, obs.grade + " (" + obs.score + ")") : "–"],
+    [t("security.txt"), stxt ? (stxt.present ? (stxt.valid ? '<span class="yes">' + t("valjan") + '</span>' : '<span class="no">' + t("istekao ili bez datuma isteka") + '</span>') + (stxt.contacts?.length ? ' · <span class="mono">' + esc(stxt.contacts[0]) + '</span>' : '') : t("nema")) : "–"],
+    [t("Mobilne aplikacije (potvrđene)"), apps && (apps.android.length || apps.ios.length) ? [apps.android.length ? "Android: " + esc(apps.android.join(", ")) : "", apps.ios.length ? "iOS: " + esc(apps.ios.join(", ")) : ""].filter(Boolean).join("<br>") : t("nema")],
+    [t("Tranco rang (popularnost)"), ex.tranco ? "#" + Number(ex.tranco.rank).toLocaleString(LANG === "en" ? "en-GB" : "hr-HR") : t("nije među milijun najposjećenijih")],
+    [t("Zeleni hosting"), ex.green_hosting ? yn(ex.green_hosting.green, t("da") + (ex.green_hosting.hosted_by ? " (" + esc(ex.green_hosting.hosted_by) + ")" : ""), t("nije potvrđen")) : "–"],
+    [t("Javna skeniranja i arhive"), [ext(ex.links?.urlscan, "urlscan.io"), ex.links?.haw ? ext(ex.links.haw, t("HAW (NSK) arhiva hrvatskog weba")) : ""].filter((x) => x && x !== "–").join(" · ") || "–"],
   ]);
 
   const src = rep.sources || {};
@@ -383,6 +425,7 @@ function render(j, pending = new Set()) {
   h += busy("server") ? wait(TITLES.lists) : '<h2>' + t("Crne liste") + '</h2>' + rows([
     [t("Phishing Army (PhishTank, OpenPhish, CERT.PL…)"), st(src.phishing_army)], [t("Google Safe Browsing"), src.google_safe_browsing?.listed ? gsbWarn(src.google_safe_browsing) : st(src.google_safe_browsing)],
     [t("URLhaus (malware)"), st(src.urlhaus)], [t("Spamhaus"), st(src.spamhaus)],
+    [t("Feodo Tracker (botnet C&C)"), st(src.feodo_tracker)], [t("Spamhaus DROP (otete mreže)"), st(src.spamhaus_drop)],
   ]);
 
   h += busy("server") ? '' : '<h2>Lighthouse</h2><div id="lhbox">' + lhHtml() + '</div>';

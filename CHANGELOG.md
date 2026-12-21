@@ -8,6 +8,16 @@ release, and fixes, wording and style changes are a patch.
 
 ## [Unreleased]
 
+### Added
+- Official records: EU VIES (active VAT number, registered name and address for legal entities), GLEIF (LEI, BIC; matched only on a single exact hit), a link to the register of sole traders.
+- Email: SPF DNS-lookup count with a warning above 10 (RFC 7208), DANE (TLSA) for the main mail server, BIMI logo and VMC links.
+- DNS: HTTPS record with HTTP/3 and ECH.
+- Domain: RDAP for .rs, .de, .ch and .li from the registries' own servers.
+- Server: IPv6 (RIR RDAP and Team Cymru), up to two IPv4 and one IPv6 address per domain; RPKI route validity and abuse contact (RIPEstat), with a warning for an RPKI-invalid route; network type and exchanges (PeeringDB, CIX first); Shodan CVE IDs checked against CISA's Known Exploited Vulnerabilities.
+- Certificates: crt.sh when Certspotter is unavailable; the page shows which CT source answered.
+- Website standards and reputation: security.txt (RFC 9116), verified Android and iOS apps, HSTS preload status, MDN HTTP Observatory grade, Tranco rank, green hosting, links to urlscan.io and the HAW archive (.hr).
+- Blocklists: abuse.ch Feodo Tracker (botnet C&C) and Spamhaus DROP (hijacked networks), both under `NONCOMMERCIAL_SOURCES`.
+
 ### Changed
 - Sources whose free tier allows only non-commercial use (Shodan InternetDB, HackerTarget, Phishing Army, Google Safe Browsing, abuse.ch URLhaus, Spamhaus DNS lists) are off by default. `NONCOMMERCIAL_SOURCES=1` turns them on; the page says why a result is missing. README has a table of sources and their licences. The hosted copy (open source, free) turns them on in `wrangler.toml`.
 - The Node server and the CLI now pass the environment (`GSB_API_KEY`, `ABUSECH_AUTH_KEY`) to the checks.

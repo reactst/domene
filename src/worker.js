@@ -1,24 +1,31 @@
 // Cloudflare Worker: same routes as server.js (/, /api, /api/server, /api/cors, /m/<module>.js).
 import { connect } from "cloudflare:sockets";
-import { createApp, memoryLimiter, memoryCache, ipTag } from "./app.js";
+import { createApp, memoryLimiter, memoryCache } from "./app.js";
 import { BROWSER_DOH } from "./parts.js";
+import { normalizeDomain } from "./report.js";
 
 async function whoisWorker(server, query) {
   const sock = connect({ hostname: server, port: 43 });
-  const w = sock.writable.getWriter();
-  await w.write(new TextEncoder().encode(query + "\r\n"));
-  w.releaseLock();
-  const reader = sock.readable.getReader();
-  const dec = new TextDecoder();
-  let text = "";
-  const deadline = Date.now() + 8000;
-  while (Date.now() < deadline) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    text += dec.decode(value, { stream: true });
-  }
-  await sock.close().catch(() => {});
-  return text;
+  const talk = async () => {
+    const w = sock.writable.getWriter();
+    await w.write(new TextEncoder().encode(query + "\r\n"));
+    w.releaseLock();
+    const reader = sock.readable.getReader();
+    const dec = new TextDecoder();
+    let text = "";
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) return text + dec.decode();
+      text += dec.decode(value, { stream: true });
+    }
+  };
+  // The limit covers connecting, writing and every read, so a silent server cannot hold up the check.
+  let timer;
+  const limit = new Promise((_, no) => { timer = setTimeout(() => no(new Error("WHOIS timeout")), 8000); });
+  const talking = talk();
+  talking.catch(() => {}); // closing the socket below rejects it after a timeout
+  try { return await Promise.race([talking, limit]); }
+  finally { clearTimeout(timer); sock.close().catch(() => {}); }
 }
 
 // Limits:
@@ -75,12 +82,12 @@ export default {
     const res = await app(request, { ip, waitUntil: (p) => ctx.waitUntil(p) });
     const url = new URL(request.url);
     if (url.pathname.startsWith("/api")) {
-      // One line per API call for Workers Logs: the domain checked and the visitor's IP as ipTag
-      // (keyed HMAC of the IPv4 address or IPv6 /64 and the UTC date; the address cannot be read back).
+      // One line per API call for Workers Logs: the domain checked, and nothing about who checked it (the
+      // privacy notice promises that). Text that is not a domain is not logged, since it could be anything.
       // Invocation logs stay off in wrangler.toml, because they store the raw IP in cf-connecting-ip.
-      const domain = String(url.searchParams.get("domena") || url.searchParams.get("domain") || "").trim().toLowerCase().slice(0, 253);
-      const salt = env.IP_SALT || env.TICKET_SECRET || env.TURNSTILE_SECRET;
-      console.log({ path: url.pathname, domain, ip: salt ? await ipTag(salt, ip) : "no-salt", status: res.status });
+      let domain = null;
+      try { domain = normalizeDomain(url.searchParams.get("domena") || url.searchParams.get("domain")); } catch { /* not a domain */ }
+      console.log({ path: url.pathname, domain, status: res.status });
     }
     return res;
   },

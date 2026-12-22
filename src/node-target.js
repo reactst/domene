@@ -5,7 +5,7 @@ import http from "node:http";
 import https from "node:https";
 import dns from "node:dns";
 import zlib from "node:zlib";
-import { Readable } from "node:stream";
+import { Readable, pipeline } from "node:stream";
 import { isPublicIp } from "./netguard.js";
 
 export function guardedLookup(hostname, options, cb) {
@@ -35,7 +35,7 @@ export function nodeTargetTransport(url, init = {}) {
       const status = res.statusCode >= 200 && res.statusCode <= 599 ? res.statusCode : 502;
       const noBody = [204, 205, 304].includes(status) || init.method === "HEAD";
       const dec = DECODERS[(res.headers["content-encoding"] || "").toLowerCase()];
-      const stream = dec ? res.pipe(dec()).on("error", () => {}) : res;
+      const stream = dec && !noBody ? pipeline(res, dec(), () => {}) : res; // pipeline also closes the socket when the reader stops early
       if (noBody) res.resume();
       resolve(new Response(noBody ? null : Readable.toWeb(stream), { status, statusText: res.statusMessage, headers }));
     });

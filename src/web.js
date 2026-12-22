@@ -279,7 +279,7 @@ function identity(pages, domain) {
   const phones = uniq([
     ...[...all.matchAll(/href=["']tel:([^"']+)/gi)].map((m) => m[1]),
     ...[...text.matchAll(/(?:\+385|00385)[\s\d\/\-()]{7,14}\d/g)].map((m) => m[0]),
-  ].map((p) => decodeURIComponent(p).replace(/[^\d+]/g, "")).filter((p) => p.replace(/\D/g, "").length >= 8)).slice(0, 5);
+  ].map((p) => safeDecode(p).replace(/[^\d+]/g, "")).filter((p) => p.replace(/\D/g, "").length >= 8)).slice(0, 5);
 
   const socials = [];
   for (const [name, re] of SOCIAL) {
@@ -314,19 +314,35 @@ async function get(url, init = {}, timeout = 9000) {
   return { res, html, headers, cookies, ms: Date.now() - t0 };
 }
 
+// Follows plain http until it reaches https (true) or a page served without it (false). Several hops are
+// fine (http → http://www → https). null: could not tell (no answer, or an error page such as 403).
+async function redirectsToHttps(domain) {
+  let u = new URL(`http://${domain}/`);
+  for (let hop = 0; hop < 5; hop++) {
+    const r = await fetchTarget(u.href, { redirect: "manual" }, 6000);
+    await r.body?.cancel().catch(() => {});
+    const loc = r.status >= 300 && r.status < 400 ? r.headers.get("location") : null;
+    if (!loc) return r.ok ? false : null;
+    u = new URL(loc, u);
+    if (u.protocol === "https:") return true;
+  }
+  return null;
+}
+
+const safeDecode = (s) => { try { return decodeURIComponent(s); } catch { return s; } };
+
 export async function webReport(domain) {
   // https on the bare and www name at once (prefer the bare one), then plain http. Sequential tries
   // could take 27 s when a site drops our requests; this way the worst case is about 15 s.
   const errors = [];
   const attempt = (u) => get(u).catch((e) => { errors.push(`${u}: ${e.name === "AbortError" ? "nema odgovora" : e.message}`); throw e; });
   const bare = attempt(`https://${domain}`), www = attempt(`https://www.${domain}`);
+  www.catch(() => {}); // often unused; an unhandled rejection would stop the Node process
   let page = await bare.catch(() => null) || await www.catch(() => null);
   if (!page) page = await get(`http://${domain}`, {}, 6000).catch((e) => { errors.push(`http://${domain}: ${e.name === "AbortError" ? "nema odgovora" : e.message}`); return null; });
   if (!page) return { reachable: false, errors: errors.slice(0, 3) };
 
-  const httpsRedirect = await fetchTarget(`http://${domain}`, { redirect: "manual" }, 6000)
-    .then((r) => (r.status >= 300 && r.status < 400 ? /^https:/i.test(r.headers.get("location") || "") : false))
-    .catch(() => null);
+  const httpsRedirect = await redirectsToHttps(domain).catch(() => null);
 
   const { res, html, headers, cookies } = page;
   const finalUrl = new URL(res.url);
@@ -348,16 +364,18 @@ export async function webReport(domain) {
     .slice(0, 3);
   const extra = (await Promise.all(links.map((u) => get(u).then((p) => ({ url: u, html: p.html })).catch(() => null)))).filter(Boolean);
 
+  // An error page (often a bot block, 403 or 503) says nothing about the real site's headers.
+  const blocked = res.status >= 400;
   return {
-    reachable: true,
+    reachable: true, blocked,
     status: res.status, final_url: res.url, response_ms: page.ms,
     redirected_to_other_domain: finalUrl.hostname.replace(/^www\./, "") !== domain ? finalUrl.hostname : null,
     title, description, lang,
     technologies: tech,
     versions: ver,
     version_checks: verChecks,
-    security_headers: securityHeaders(headers, httpsRedirect),
-    tracking_without_consent_tool: [...names].some((n) => TRACKERS.has(n)) && ![...names].some((n) => CONSENT.has(n)),
+    security_headers: blocked ? null : securityHeaders(headers, httpsRedirect),
+    tracking_without_consent_tool: !blocked && [...names].some((n) => TRACKERS.has(n)) && ![...names].some((n) => CONSENT.has(n)),
     identity: identity([{ url: res.url, html }, ...extra], domain),
   };
 }

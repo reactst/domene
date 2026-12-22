@@ -15,7 +15,8 @@ const mail = `<a href="mailto:${OPERATOR.email}">${OPERATOR.email}</a>`;
 export const FOOTER_CSS = `
   footer{max-width:980px;margin:0 auto;padding:22px 20px 40px;border-top:1px solid var(--line);color:var(--mute);font-size:13px;line-height:1.7}
   footer a{color:#cfd5d1}
-  footer nav{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:6px}`;
+  footer nav{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:6px}
+  footer nav a{display:inline-block;padding:6px 0}`;
 
 export function footerHtml(lang) {
   const en = lang === "en";
@@ -23,7 +24,7 @@ export function footerHtml(lang) {
   // The business details themselves are on gintech.hr; the Electronic Commerce Act (Art. 6) only needs
   // them to be easy to reach from here, which the link does.
   return `<footer>
-  <div>${en ? "This tool is run by" : "Alat vodi"} <a href="https://gintech.hr" target="_blank" rel="noopener">gintech.hr</a> · v${VERSION}</div>
+  <div>${en ? "Free open-source tool" : "Besplatan alat otvorenog koda"} · <a href="${OPERATOR.source_url}" target="_blank" rel="noopener">${en ? "source code on GitHub" : "izvorni kod na GitHubu"}</a> · v${VERSION}</div>
   <nav>
     <a href="${en ? OPERATOR.privacy_en : OPERATOR.privacy_hr}" target="_blank" rel="noopener">${en ? "Privacy" : "Privatnost"}</a>
     <a href="${en ? "/terms" : "/uvjeti"}${q}">${en ? "Terms of use" : "Uvjeti korištenja"}</a>
@@ -39,7 +40,7 @@ const TERMS_HR = `
 <p class="lead">Za alat „Tko stoji iza domene?” (domene.gintech.hr) i njegov API. Zadnje ažuriranje: ${UPDATED.hr}</p>
 
 <h2>1. Usluga</h2>
-<p>Alat je besplatan. Za upisanu domenu prikuplja javno dostupne podatke i iz njih automatski izračunava nalaze i ocjenu od A do F. Pružatelj je ${esc(OPERATOR.name)}, ${esc(OPERATOR.address)}, OIB ${OPERATOR.oib}.</p>
+<p>Alat je besplatan i otvorenog koda, bez oglasa i plaćenih usluga. Za upisanu domenu prikuplja javno dostupne podatke i iz njih automatski izračunava nalaze i ocjenu od A do F. Pružatelj je ${esc(OPERATOR.name)}, ${esc(OPERATOR.address)}, OIB ${OPERATOR.oib}.</p>
 
 <h2>2. Što rezultat jest, a što nije</h2>
 <p>Rezultat je informativan prikaz stanja u trenutku provjere, napravljen automatski iz javnih izvora. Nije certifikat, revizija, stručno mišljenje ni ocjena poslovanja ili pouzdanosti vlasnika. Izvori mogu biti netočni, zastarjeli ili nedostupni, pa i rezultat može sadržavati pogreške. Prije važne odluke provjerite podatke i u izvornim registrima.</p>
@@ -68,7 +69,7 @@ const TERMS_EN = `
 <p class="lead">For the “Who is behind a domain?” tool (domene.gintech.hr) and its API. Last updated: ${UPDATED.en}</p>
 
 <h2>1. The service</h2>
-<p>The tool is free. For the domain you enter it collects publicly available data and automatically works out findings and a grade from A to F. It is provided by ${esc(OPERATOR.name)}, ${esc(OPERATOR.address_en)}, OIB ${OPERATOR.oib}.</p>
+<p>The tool is free and open source, with no ads or paid services. For the domain you enter it collects publicly available data and automatically works out findings and a grade from A to F. It is provided by ${esc(OPERATOR.name)}, ${esc(OPERATOR.address_en)}, OIB ${OPERATOR.oib}.</p>
 
 <h2>2. What a result is and is not</h2>
 <p>A result is an informational snapshot at the time of the check, produced automatically from public sources. It is not a certificate, an audit, an expert opinion or an assessment of the owner's business or trustworthiness. Sources can be wrong, out of date or unavailable, so a result can contain mistakes. Before an important decision, check the data in the original registers as well.</p>
@@ -101,7 +102,11 @@ export function termsPage(lang) {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${title} | ${en ? "Who is behind a domain?" : "Tko stoji iza domene?"} | Gintech</title>
+<title>${title} | ${en ? "Who is behind a domain?" : "Tko stoji iza domene?"}</title>
+<link rel="canonical" href="__ORIGIN__/${en ? "terms" : "uvjeti"}">
+<link rel="alternate" hreflang="hr" href="__ORIGIN__/uvjeti">
+<link rel="alternate" hreflang="en" href="__ORIGIN__/terms">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <style>
   :root{--g:#5cc895;--bg:#070807;--card:#0f1311;--line:#232925;--mute:#9aa29d}
   *{box-sizing:border-box}

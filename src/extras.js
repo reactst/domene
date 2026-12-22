@@ -109,8 +109,9 @@ async function observatory(domain) {
 
 async function tranco(domain) {
   const j = await fetchJson(`https://tranco-list.eu/api/ranks/domain/${enc(domain)}`, {}, 8000);
-  const r = j?.ranks?.[0];
-  return r ? { rank: r.rank, date: r.date, url: `https://tranco-list.eu/query` } : null;
+  if (!Array.isArray(j?.ranks)) return null; // no answer or over the limit, which is not "unranked"
+  const r = j.ranks[0];
+  return { rank: r?.rank ?? null, date: r?.date ?? null, url: "https://tranco-list.eu/query" };
 }
 
 async function greenHosting(domain) {

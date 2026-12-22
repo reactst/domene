@@ -8,6 +8,14 @@ release, and fixes, wording and style changes are a patch.
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-22
+
+### Privacy
+- The Worker logs only the checked domain, the path and the status. The daily hash of the visitor's IP address is no longer logged, and text that is not a domain is not logged. The page and the GDPR documents say so.
+
+### Removed
+- The advertising box under the report and the contact prompt in the daily-limit message. The footer links to the source code instead.
+
 ### Added
 - Official records: EU VIES (active VAT number, registered name and address for legal entities), GLEIF (LEI, BIC; matched only on a single exact hit), a link to the register of sole traders.
 - Email: SPF DNS-lookup count with a warning above 10 (RFC 7208), DANE (TLSA) for the main mail server, BIMI logo and VMC links.
@@ -22,10 +30,27 @@ release, and fixes, wording and style changes are a patch.
 - Sources whose free tier allows only non-commercial use (Shodan InternetDB, HackerTarget, Phishing Army, Google Safe Browsing, abuse.ch URLhaus, Spamhaus DNS lists) are off by default. `NONCOMMERCIAL_SOURCES=1` turns them on; the page says why a result is missing. README has a table of sources and their licences. The hosted copy (open source, free) turns them on in `wrangler.toml`.
 - The Node server and the CLI now pass the environment (`GSB_API_KEY`, `ABUSECH_AUTH_KEY`) to the checks.
 
-### Changed
 - Google Safe Browsing moved from the deprecated v4 Lookup API to v5 (`urls:search`); the key is sent in the `x-goog-api-key` header.
 
+- `sigurnost.ocjena` and `sigurnost.bodovi` are `null` when the website or the DNS could not be checked; `sigurnost.nedostaje` lists what is missing. Before, missing data could give an A.
+- `extras.tranco` is `null` only when Tranco did not answer; an unranked domain has `rank: null`.
+
+### Added (site)
+- robots.txt, sitemap.xml, an icon, canonical and language links and sharing metadata; a label for the domain field and status messages for screen readers.
+- Tests (`npm test`), run in GitHub Actions and before `npm run deploy`.
+
 ### Fixed
+- Node server and CLI: checking a domain without a working `www.` name stopped the process.
+- CLI: it did not exit after printing the report, because cancelled compressed answers kept their connections open.
+- Worker: a WHOIS server that stops answering no longer holds up the check.
+- "No SSL certificate" is no longer reported when the site opened over HTTPS and only the CT logs were unavailable.
+- The HTTPS redirect is followed over several hops, and an error page over http is not counted as a missing redirect.
+- Error pages (403, 503), often bot blocks, are no longer graded as if they were the site.
+- A malformed phone link no longer loses the whole website analysis.
+- Subdomains: the registry is asked for the registered domain, and DMARC, DNSSEC, CAA and name servers follow it. A registry outage no longer reads as "not registered".
+- Failed DNS lookups no longer read as missing SPF, DMARC, CAA or DNSSEC.
+- "Not among the top million" and "no snapshots" appear only when the source answered.
+- BIMI links open only http and https addresses.
 - Google Safe Browsing matches follow Google's display rules: "possibly unsafe" wording, "Advisory provided by Google" with its link, links to phishing and malware help, and no caching beyond Google's `cacheDuration`.
 - "Not on the checked phishing and malware lists" is no longer shown when no list was checked.
 - The domain sent to URLhaus is URL-encoded.
@@ -72,5 +97,6 @@ The first numbered release and the first one published as open source.
 ### Versioning
 - The version appears in the page footer, in the `x-tool-version` response header, as `tool_version` in `/api` and in `node cli.js --version`.
 
-[Unreleased]: https://github.com/reactst/domene/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/reactst/domene/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/reactst/domene/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/reactst/domene/releases/tag/v1.0.0

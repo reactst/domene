@@ -1,6 +1,6 @@
 {
   "name": "domene",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Who is behind a domain? Checks public sources and reports owner, hosting, email, SSL and security (domene.gintech.hr).",
   "license": "MIT",
   "private": true,
@@ -11,8 +11,9 @@
   },
   "scripts": {
     "lookup": "node cli.js",
+    "test": "node --test test/*.test.js",
     "dev": "wrangler dev",
-    "deploy": "node scripts/sync-version.mjs --check && wrangler deploy",
+    "deploy": "node scripts/sync-version.mjs --check && npm test && wrangler deploy",
     "version": "node scripts/sync-version.mjs && git add src/version.js"
   },
   "devDependencies": {

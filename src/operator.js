@@ -3,6 +3,7 @@
 // Placeholder values: replace them with your own before running a public copy.
 
 export const OPERATOR = {
+  source_url: "https://github.com/reactst/domene",
   name: "Your business name",
   address: "Ulica 1, 10000 Zagreb, Hrvatska",
   address_en: "Ulica 1, 10000 Zagreb, Croatia",

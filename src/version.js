@@ -1,2 +1,2 @@
 // The tool's version. package.json is the source; `npm version` rewrites this file (scripts/sync-version.mjs).
-export const VERSION = "1.0.0";
+export const VERSION = "1.1.0";

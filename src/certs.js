@@ -87,6 +87,7 @@ export async function historyReport(domain) {
   const toIso = (t) => (t ? `${t.slice(0, 4)}-${t.slice(4, 6)}-${t.slice(6, 8)}` : null);
   const f = ts(first), l = ts(last);
   return {
+    checked: Array.isArray(first), // false: the archive did not answer, which is not "no snapshots"
     first_seen: toIso(f), last_seen: toIso(l),
     first_url: f ? `https://web.archive.org/web/${f}/${domain}` : null,
     archive_url: `https://web.archive.org/web/*/${domain}`,

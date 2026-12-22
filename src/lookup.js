@@ -32,7 +32,12 @@ export async function serverPart(input, opts = {}) {
     // VIES and GLEIF need the OIB and name the website states.
     webP.then((w) => safe(entityReport(w?.identity))),
   ]);
-  if (registry?.registered === false) return { domain, registry };
+  // A name that works in DNS is registered, whatever the registry lookup made of it.
+  if (registry?.registered === false) {
+    if (!a.length && !aaaa.length) return { domain, registry };
+    delete registry.registered;
+    registry.error = "Registar ne vraća podatke za ovu domenu.";
+  }
   // Blocklists also check the site's IPs, so the server resolves them itself.
   const reputation = await safe(reputationReport(domain, [...new Set(a)].slice(0, 3).concat([...new Set(aaaa)].slice(0, 2)), { env, resolve4, noncommercial: opts.noncommercial === true }));
   return { domain, registry, web, history, cert_live: liveCert(live), reputation, entity, extras };

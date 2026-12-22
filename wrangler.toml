@@ -6,7 +6,7 @@ compatibility_date = "2026-12-01"
 routes = [{ pattern = "domene.gintech.hr", custom_domain = true }]
 
 # Errors and console output in the Cloudflare dashboard. src/worker.js logs each API call with the
-# domain and a hashed IP. Invocation logs stay off: they store the raw IP (cf-connecting-ip header).
+# domain only, nothing about the visitor. Invocation logs stay off: they store the raw IP (cf-connecting-ip header).
 [observability]
 enabled = true
 

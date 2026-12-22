@@ -58,7 +58,9 @@ export function findings(r, lang = "hr") {
 
   // Certificate
   const c = cert?.current;
-  if (web?.reachable && !c) add("kritično", "SSL", "Nije pronađen SSL certifikat.", "No SSL certificate was found.");
+  // No certificate data is a finding only when the site itself did not open over https; otherwise the CT logs
+  // were simply unavailable.
+  if (web?.reachable && !c && !/^https:/i.test(web.final_url || "")) add("kritično", "SSL", "Nije pronađen SSL certifikat.", "No SSL certificate was found.");
   if (c) {
     if (c.days_left < 0) add("kritično", "SSL", `SSL certifikat je istekao prije ${-c.days_left} dana.`, `The SSL certificate expired ${-c.days_left} days ago.`);
     else if (c.days_left < 14) add("upozorenje", "SSL", `SSL certifikat istječe za ${c.days_left} dana.`, `The SSL certificate expires in ${c.days_left} days.`);
@@ -79,6 +81,9 @@ export function findings(r, lang = "hr") {
   if (web && web.reachable === false && reg?.registered !== false) add("info", "Web",
     "Web stranica se nije otvorila s našeg servera (nema odgovora ili blokira automatske provjere). Analiza stranice, tvrtke i OIB-a zato nedostaje.",
     "The website did not open from our server (no response, or it blocks automated checks). The website, company and registration number analysis is therefore missing.");
+  if (web?.blocked) add("info", "Web",
+    `Stranica je našem serveru odgovorila greškom ${web.status} (često blokada automatskih provjera). Zaglavlja i sadržaj stranice zato nisu ocijenjeni.`,
+    `The website answered our server with error ${web.status} (often a block on automated checks). Its headers and content were therefore not assessed.`);
   const sh = web?.security_headers;
   if (sh) {
     if (sh.https_redirect === false) add("upozorenje", "Web", "Stranica se otvara i bez HTTPS-a (nema preusmjeravanja na HTTPS).", "The site also opens without HTTPS (no redirect to HTTPS).");
@@ -152,13 +157,23 @@ export function findings(r, lang = "hr") {
 //    recommendations alone can't drop a site below B (but they do keep it from an A).
 export const SCORE_RULES = { "kritično": 30, upozorenje: 10, info: 2, infoMax: 15 };
 
-export function score(list) {
+// Areas without which a grade would mean nothing. Missing data must not look like a clean result.
+export function missingAreas(r, lang = "hr") {
+  const en = lang === "en", out = [];
+  if (!r.web || r.web.error || r.web.reachable === false || r.web.blocked) out.push(en ? "website" : "web stranica");
+  if (!r.dns || r.dns.error) out.push("DNS");
+  return out;
+}
+
+// missing (from missingAreas) not empty: no grade and no points, only the findings.
+export function score(list, missing = []) {
   const n = (lvl) => list.filter((f) => f.razina === lvl).length;
   const crit = n("kritično"), warn = n("upozorenje"), info = n("info");
   const minus = { kriticno: crit * SCORE_RULES["kritično"], upozorenja: warn * SCORE_RULES.upozorenje, info: Math.min(info * SCORE_RULES.info, SCORE_RULES.infoMax) };
   let s = Math.max(0, 100 - minus.kriticno - minus.upozorenja - minus.info);
   if (crit >= 2) s = Math.min(s, 39);
   else if (crit === 1) s = Math.min(s, 59);
+  if (missing.length) return { bodovi: null, ocjena: null, nedostaje: missing, odbitci: minus };
   return { bodovi: s, ocjena: s >= 90 ? "A" : s >= 75 ? "B" : s >= 60 ? "C" : s >= 40 ? "D" : "F", odbitci: minus };
 }
 
@@ -200,7 +215,7 @@ export function assemble(domain, p, started = Date.now(), lang = "hr") {
   const cert = p.cert_live ? { ...(p.cert && !p.cert.error ? p.cert : {}), current: p.cert_live } : p.cert;
   const report = { registry: p.registry, dns: p.dns, hosting: p.hosting, cert, subdomains: p.subs, history: p.history, web: p.web, reputation: p.reputation, entity: p.entity, extras: p.extras };
   const nalazi = findings(report, lang);
-  return { ...base, sazetak: summarize(domain, report, lang), sigurnost: score(nalazi), nalazi, ...report, napomena: en ? NOTE_EN : NAPOMENA };
+  return { ...base, sazetak: summarize(domain, report, lang), sigurnost: score(nalazi, missingAreas(report, lang)), nalazi, ...report, napomena: en ? NOTE_EN : NAPOMENA };
 }
 
 export const NOTE_EN = "Data comes from public sources (RDAP/WHOIS, DNS, CT logs, RIRs, Shodan InternetDB, Wayback Machine, public blocklists) and from the website itself. Owners' personal data is usually hidden under the GDPR. The grade is an automated assessment at the time of the check (checked_at), not a certificate or expert opinion, and may contain mistakes. Terms of use: https://domene.gintech.hr/terms";

@@ -1,6 +1,6 @@
 // DNS: records, providers, e-mail security (SPF with its DNS-lookup count, DMARC, DKIM, MTA-STS, TLS-RPT,
 // BIMI, DANE for the main mail server), HTTPS record (HTTP/3, ECH), DNSSEC and CAA.
-import { unquote, fetchTarget, readTextCapped, uniq, IN_BROWSER } from "./lib.js";
+import { unquote, fetchTarget, readTextCapped, uniq, registrableDomain, IN_BROWSER } from "./lib.js";
 
 const PROVIDERS = {
   dns: [
@@ -57,9 +57,11 @@ function httpsRecord(rows) {
 }
 
 export async function dnsReport(domain, dns) {
+  // Name servers, DNSSEC and CAA of a subdomain normally come from the registered domain above it.
+  const root = registrableDomain(domain);
   const [a, aaaa, mx, ns, txt, dmarc, wwwCname, ds, caa, mtaSts, tlsRpt, bimi, soaFull] = await Promise.all([
-    dns.q(domain, "A"), dns.q(domain, "AAAA"), dns.q(domain, "MX"), dns.q(domain, "NS"), dns.q(domain, "TXT"),
-    dns.q(`_dmarc.${domain}`, "TXT"), dns.q(`www.${domain}`, "CNAME"), dns.q(domain, "DS"), dns.q(domain, "CAA"),
+    dns.q(domain, "A"), dns.q(domain, "AAAA"), dns.must(domain, "MX"), dns.q(root, "NS"), dns.must(domain, "TXT"),
+    dns.must(`_dmarc.${domain}`, "TXT"), dns.q(`www.${domain}`, "CNAME"), dns.must(root, "DS"), dns.must(domain, "CAA"),
     dns.q(`_mta-sts.${domain}`, "TXT"), dns.q(`_smtp._tls.${domain}`, "TXT"), dns.q(`default._bimi.${domain}`, "TXT"),
     dns.full(domain, "A"),
   ]);
@@ -74,8 +76,14 @@ export async function dnsReport(domain, dns) {
   const txts = txt.map(unquote);
   const spf = txts.find((t) => t.startsWith("v=spf1")) || null;
   const spfAll = spf ? (spf.match(/([~+?-])all\b/) || [])[1] || null : null;
-  const dmarcRec = dmarc.map(unquote).find((t) => t.toLowerCase().startsWith("v=dmarc1")) || null;
-  const dmarcPolicy = dmarcRec ? (dmarcRec.match(/;\s*p=(\w+)/i) || [])[1]?.toLowerCase() || null : null;
+  const findDmarc = (rows) => rows.map(unquote).find((t) => t.toLowerCase().startsWith("v=dmarc1")) || null;
+  let dmarcRec = findDmarc(dmarc), inherited = false;
+  // RFC 7489: without its own record a subdomain follows the organisational domain (sp=, else p=).
+  if (!dmarcRec && root !== domain) { dmarcRec = findDmarc(await dns.must(`_dmarc.${root}`, "TXT")); inherited = !!dmarcRec; }
+  const tag = (k) => (dmarcRec?.match(new RegExp(`;\\s*${k}=(\\w+)`, "i")) || [])[1]?.toLowerCase() || null;
+  const dmarcPolicy = (inherited && tag("sp")) || tag("p");
+  // CAA is looked up from the name upwards (RFC 8659).
+  const caaRows = caa.length || root === domain ? caa : await dns.must(root, "CAA");
 
   let mtaStsMode = null;
   if (mtaSts.some((t) => /v=STSv1/i.test(unquote(t)))) {
@@ -92,7 +100,7 @@ export async function dnsReport(domain, dns) {
   const tlsa = (tlsaFull?.Answer || []).filter((x) => x.type === 52);
 
   const verifications = uniq(txts.map((t) => (t.match(/^([a-z0-9-]+?)-(?:site-|domain-)?verification=/i) || t.match(/^(MS)=ms\d+/) || [])[1]?.toLowerCase()));
-  const caaIssuers = uniq(caa.map((c) => (c.match(/issue(?:wild)?\s+"?([^";\s]+)/i) || [])[1]));
+  const caaIssuers = uniq(caaRows.map((c) => (c.match(/issue(?:wild)?\s+"?([^";\s]+)/i) || [])[1]));
 
   let ocjena = "dobro";
   if (!spf) ocjena = "nema SPF";
@@ -136,7 +144,7 @@ export async function dnsReport(domain, dns) {
     },
     https_record: httpsRecord(httpsRows),
     dnssec: { signed: ds.length > 0, validated: !!soaFull?.AD },
-    caa: { present: caa.length > 0, allowed_issuers: caaIssuers },
+    caa: { present: caaRows.length > 0, allowed_issuers: caaIssuers },
     verified_services: verifications,
   };
 }

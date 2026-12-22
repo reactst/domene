@@ -1,6 +1,6 @@
 // Registry data: RDAP where the TLD has it, WHOIS (port 43) otherwise.
 import { checkTargetUrl } from "./netguard.js";
-import { fetchJson, collectEntities, vcardField } from "./lib.js";
+import { fetchJson, fetchRaw, collectEntities, vcardField, registrableDomain } from "./lib.js";
 
 const WHOIS_SERVERS = { hr: "whois.dns.hr", ba: "whois.nic.ba", rs: "whois.rnids.rs", me: "whois.nic.me", si: "whois.register.si" };
 
@@ -70,11 +70,35 @@ function safeRdapUrl(href) {
   try { const u = new URL(href); if (u.protocol !== "https:") return false; checkTargetUrl(u); return true; } catch { return false; }
 }
 
-export async function registryReport(domain, { whois }) {
+// 404 is the registry saying "no such domain"; any other failure says nothing.
+async function rdapDomain(url) {
+  try {
+    const res = await fetchRaw(url, { headers: { accept: "application/rdap+json, application/json" } });
+    if (res.ok) return { data: await res.json() };
+    await res.body?.cancel().catch(() => {});
+    return { missing: res.status === 404 };
+  } catch { return { missing: false }; }
+}
+
+// Registries know "google.com", not "mail.google.com", so the registrable part is asked for. The full name
+// is tried as well when that finds nothing (an unusual second-level suffix).
+export async function registryReport(domain, opts) {
+  const root = registrableDomain(domain);
+  const out = await oneDomain(root, opts);
+  if (out.registered === false && root !== domain) {
+    const full = await oneDomain(domain, opts).catch(() => null);
+    if (full && !full.error && full.registered !== false) return { domain, ...full };
+  }
+  return { domain: root, ...out };
+}
+
+async function oneDomain(domain, { whois }) {
   const tld = domain.split(".").pop();
   const base = await rdapBase(tld);
+  let missing = false;
   if (base) {
-    const j = await fetchJson(`${base}domain/${domain}`);
+    const { data: j, missing: m } = await rdapDomain(`${base}domain/${domain}`);
+    missing = !!m;
     if (j) {
       const out = parseRdap(j);
       // Thin registries (.com, .net) keep registrant data at the registrar's RDAP server.
@@ -89,13 +113,17 @@ export async function registryReport(domain, { whois }) {
       }
       return out;
     }
-    // RDAP answered nothing: the domain is probably free. Confirm over WHOIS if we can.
-    if (!whois) return { registered: false, source: "RDAP" };
+    // Not in RDAP: the domain is probably free. Confirm over WHOIS if we can.
+    if (!whois) return missing ? { registered: false, source: "RDAP" } : { error: "Registar trenutno ne odgovara." };
   }
   if (!whois) return { error: `Za .${tld} nema RDAP-a, a WHOIS nije dostupan.` };
-  const server = await whoisServerFor(tld, whois);
+  const server = await whoisServerFor(tld, whois).catch(() => null);
+  if (!server && missing) return { registered: false, source: "RDAP" };
   if (!server) return { error: `Nije pronađen WHOIS poslužitelj za .${tld}.` };
-  const text = await whois(server, domain);
+  const text = await whois(server, domain).catch((e) => { if (missing) return "not found"; throw e; });
   if (/no match|not found|no entries found|no data found|status:\s*free/i.test(text)) return { registered: false, source: "WHOIS" };
-  return parseWhois(text);
+  const out = parseWhois(text);
+  // Neither "not found" nor a record (a rate limit, a policy notice): don't pass it off as data.
+  if (!out.registrar && !out.created && !out.nameservers.length) return { error: "WHOIS nije vratio podatke o domeni." };
+  return out;
 }

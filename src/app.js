@@ -70,7 +70,7 @@ const MSG = {
   off: ["Javni API je isključen.", "The public API is turned off."],
   ticket: ["Zahtjev nije došao sa stranice alata. Pokrenite provjeru ponovno.", "The request did not come from the tool's page. Please run the check again."],
   human: ["Provjera da niste robot nije uspjela. Osvježite stranicu i pokušajte ponovno.", "The check that you are not a robot failed. Please reload the page and try again."],
-  day: ["Dosegnuli ste dnevni broj provjera. Pokušajte sutra ili nam se javite na gintech.hr/kontakt.", "You have reached the daily number of checks. Please try again tomorrow or contact us at gintech.hr/kontakt."],
+  day: ["Dosegnuli ste dnevni broj provjera. Pokušajte sutra.", "You have reached the daily number of checks. Please try again tomorrow."],
   minute: ["Previše provjera u kratkom vremenu. Pričekajte minutu.", "Too many checks in a short time. Please wait a minute."],
   lh_quota: ["Lighthouse je trenutno nedostupan (potrošena je kvota Googleovog API-ja). Pokušajte kasnije.", "Lighthouse is unavailable right now (the Google API quota is used up). Please try later."],
   lh_load: ["Google nije uspio učitati stranicu za Lighthouse.", "Google could not load the page for Lighthouse."],
@@ -149,6 +149,17 @@ async function turnstileOk(secret, hostnames, token, ip) {
   return j.success === true && actionOk && hostnames.has(j.hostname);
 }
 
+// ---------- small files for browsers and search engines ----------
+const ICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#0f1311"/><g fill="none" stroke="#5cc895" stroke-width="3" stroke-linecap="round"><circle cx="14" cy="14" r="7"/><path d="m19.5 19.5 5.5 5.5"/></g></svg>';
+const icon = () => ({ type: "image/svg+xml", body: ICON });
+const STATIC = {
+  "/favicon.svg": icon,
+  "/favicon.ico": icon,
+  "/robots.txt": (o) => ({ type: "text/plain; charset=utf-8", body: `User-agent: *\nDisallow: /api\n\nSitemap: ${o}/sitemap.xml\n` }),
+  "/sitemap.xml": (o) => ({ type: "application/xml; charset=utf-8", body: '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
+    + ["/?lang=hr", "/?lang=en", "/uvjeti", "/terms"].map((p) => `<url><loc>${o}${p}</loc></url>`).join("") + "</urlset>\n" }),
+};
+
 const ROUTES = {
   "/api/start": { fn: null, auth: "human" },
   "/api/server": { fn: serverPart, auth: "srv" },
@@ -191,7 +202,7 @@ export function createApp({ env = {}, lookupOpts = {}, limiter, cache, readModul
     if (request.method !== "GET" && request.method !== "HEAD") return json({ error: msg("get", lang) }, 405, { allow: "GET" });
 
     if (url.pathname === "/" || url.pathname === "/index.html") {
-      return new Response(pages[lang], { headers: {
+      return new Response(pages[lang].replaceAll("__ORIGIN__", url.origin), { headers: {
         "content-type": "text/html; charset=utf-8", "content-language": lang, vary: "accept-language",
         "cache-control": "private, no-cache", // the language depends on the visitor's country too
         "content-security-policy": PAGE_CSP, ...SECURITY_HEADERS } });
@@ -206,13 +217,20 @@ export function createApp({ env = {}, lookupOpts = {}, limiter, cache, readModul
       // /terms defaults to English, /uvjeti to Croatian; ?lang= overrides.
       const forced = url.searchParams.get("lang");
       const l = forced === "hr" || forced === "en" ? forced : url.pathname === "/terms" ? "en" : "hr";
-      return new Response(terms[l], { headers: {
+      return new Response(terms[l].replaceAll("__ORIGIN__", url.origin), { headers: {
         "content-type": "text/html; charset=utf-8", "content-language": l, "cache-control": "public, max-age=3600",
-        "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+        "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
         ...SECURITY_HEADERS } });
     }
+    const file = STATIC[url.pathname]?.(url.origin);
+    if (file) return new Response(file.body, { headers: { "content-type": file.type, "cache-control": "public, max-age=86400", ...SECURITY_HEADERS } });
     const mod = url.pathname.match(/^\/m\/([a-z]+)\.js$/)?.[1];
-    if (mod && BROWSER_MODULES.includes(mod)) return readModule(mod);
+    if (mod && BROWSER_MODULES.includes(mod)) {
+      const res = await readModule(mod);
+      const headers = new Headers(res.headers);
+      headers.set("x-content-type-options", "nosniff");
+      return new Response(res.body, { status: res.status, headers });
+    }
 
     const route = ROUTES[url.pathname];
     if (!route) return new Response("Not found", { status: 404, headers: SECURITY_HEADERS });

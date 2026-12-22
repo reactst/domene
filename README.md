@@ -3,7 +3,7 @@
 Enter a domain and the tool checks public sources and returns a structured report: a summary, a security grade from A to F,
 findings ranked by severity, and all the raw data as JSON and as a web page. It runs at [domene.gintech.hr](https://domene.gintech.hr).
 
-The current version is 1.0.0. [CHANGELOG.md](CHANGELOG.md) lists the changes.
+The current version is 1.1.0. [CHANGELOG.md](CHANGELOG.md) lists the changes.
 
 ## What it checks
 
@@ -89,7 +89,7 @@ Behind a reverse proxy such as nginx, start the Node server with `TRUST_PROXY=1`
 The privacy notice for the tool on domene.gintech.hr is section 6 of [gintech.hr/privatnost](https://gintech.hr/privatnost#alat-domene) ([English](https://gintech.hr/privacy#alat-domene)). The footer and terms of use are in `src/legal.js`, and the privacy measures are in `src/privacy.js` and `src/app.js`.
 
 - The limits count an HMAC of the IP address (IPv6 per /64), keyed with the `IP_SALT` secret (or `TICKET_SECRET`) and the date, and never store the address itself. API keys are stored the same way.
-- Per-request Cloudflare logs are off (`[observability.logs] invocation_logs = false`), so only errors are kept.
+- Per-request Cloudflare logs are off (`[observability.logs] invocation_logs = false`), so no log holds an IP address. The Worker logs one line per API call with the path, the domain and the status, and nothing about the visitor. Workers Logs keeps it for up to 7 days.
 - When a domain owner objects, add the domain to `OPTOUT_DOMAINS` in `wrangler.toml` and deploy. The tool then hides email addresses, phone numbers and profiles for that domain and its subdomains. The name, OIB and address stay, because the law requires businesses to publish them.
 - `/api` returns only generic email addresses (info@, kontakt@…) and no phone numbers, and adds a `contacts_limited` field.
 - Next to the grade, the page shows the date and time of the check and says the grade is an automated assessment, not a certificate, and may contain mistakes. The JSON's `napomena` field says the same.
@@ -128,7 +128,7 @@ The free tiers of some sources allow only non-commercial use, so they are **off 
 | Spamhaus DROP | free list; treated as non-commercial to be safe | hijacked and criminal-run networks |
 | abuse.ch Feodo Tracker | abuse.ch terms, as for URLhaus | botnet command-and-control servers |
 
-`NONCOMMERCIAL_SOURCES = "1"` turns them on. The copy at domene.gintech.hr sets it in `wrangler.toml`: the tool is open source, free, and has no ads, paid plans or paid API. If you run your own copy, set it only if your use is non-commercial too, or once you hold a commercial licence or written permission from each provider (Shodan membership or API plan, Spamhaus/abuse.ch commercial API, Google Web Risk). The page then shows "off: the source is free for non-commercial use only" in place of those results.
+`NONCOMMERCIAL_SOURCES = "1"` turns them on. The copy at domene.gintech.hr sets it in `wrangler.toml`: the tool is open source, free, and has no ads, no promotion of paid services, no paid plans and no paid API. If you run your own copy, set it only if your use is non-commercial too, or once you hold a commercial licence or written permission from each provider (Shodan membership or API plan, Spamhaus/abuse.ch commercial API, Google Web Risk). The page then shows "off: the source is free for non-commercial use only" in place of those results.
 
 The other sources allow this use: RDAP and WHOIS of the registries (queried one domain at a time, on a user's request, without storing or bulk-collecting the data), DNS over HTTPS (Cloudflare), Certspotter (SSLMate free tier), Team Cymru and RIR RDAP, the Wayback Machine, endoflife.date, the WordPress.org API, IANA, Google PageSpeed Insights (with an API key), EU VIES (the Commission's public VAT check), GLEIF (CC0), RIPEstat (free; the tool names itself with `sourceapp`), PeeringDB (anonymous lookups; concurrent ones for one AS share a request), CISA KEV (public domain), Tranco (research list, free), hstspreload.org, MDN HTTP Observatory, the Green Web Foundation API and crt.sh. urlscan.io and the HAW archive are only linked, not queried. The registries' RDAP terms (DENIC, SWITCH and others) allow technical and administrative lookups but not advertising; the tool asks about one domain at a time, when a user requests it, and stores nothing.
 

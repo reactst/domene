@@ -126,7 +126,14 @@ export function makeDns(dohUrls) {
     const j = await full(name, type).catch(() => null);
     return (j?.Answer || []).filter((a) => a.type === TYPES[type]).map((a) => a.data);
   };
-  return { q, full };
+  // Like q, for records whose absence is reported as a problem: retries once and then throws, so a failed
+  // lookup is not mistaken for "no record".
+  const must = async (name, type) => {
+    const j = await full(name, type).catch(() => null) || await full(name, type).catch(() => null);
+    if (!j) throw new Error("DNS upit nije uspio");
+    return (j.Answer || []).filter((a) => a.type === TYPES[type]).map((a) => a.data);
+  };
+  return { q, full, must };
 }
 
 export function collectEntities(list) {
@@ -140,6 +147,16 @@ export function vcardField(entity, key) {
   const v = entity?.vcardArray?.[1]?.find((f) => f[0] === key);
   if (!v) return null;
   return Array.isArray(v[3]) ? v[3].filter(Boolean).join(", ") || v[1]?.label || null : v[3] || null;
+}
+
+// Second-level names that registries sell under ("example.com.hr", "example.co.uk"). Not the full Public
+// Suffix List, only the usual ones; registryReport tries the full name too when the guess finds nothing.
+const SECOND_LEVEL = /^(?:com|co|net|org|edu|gov|mil|ac|or|ne|go|gob|gouv|gv|sch|ltd|plc|me|iz|from|name|in|nom|info|biz)$/;
+// The domain someone registers: "mail.google.com" → "google.com", "shop.example.co.uk" → "example.co.uk".
+export function registrableDomain(domain) {
+  const p = domain.split(".");
+  if (p.length <= 2) return domain;
+  return p.slice(p[p.length - 1].length === 2 && SECOND_LEVEL.test(p[p.length - 2]) ? -3 : -2).join(".");
 }
 
 export const uniq = (a) => [...new Set(a.filter(Boolean))];

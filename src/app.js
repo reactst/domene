@@ -25,6 +25,7 @@ import { lighthouse } from "./lighthouse.js";
 import { termsPage, OPERATOR } from "./legal.js";
 import { VERSION } from "./version.js";
 import { parseOptOut, isOptedOut, protectContacts } from "./privacy.js";
+import { isTrap, tarpitResponse } from "./tarpit.js";
 
 const CACHE_SECONDS = 900;
 const TICKET_SECONDS = 180;
@@ -191,6 +192,8 @@ export function createApp({ env = {}, lookupOpts = {}, limiter, cache, readModul
   // Sources whose free tier is licensed for non-commercial use only (Shodan InternetDB, HackerTarget,
   // Phishing Army, Google Safe Browsing, abuse.ch URLhaus, Spamhaus DNS lists). Off unless the operator opts in.
   const noncommercial = env.NONCOMMERCIAL_SOURCES === "1";
+  // On unless TARPIT=0: scanners probing for config files get a slow 404 (src/tarpit.js).
+  const tarpit = env.TARPIT !== "0";
   const pages = { hr: pageFor("hr", siteKey, { browserChecks, noncommercial }), en: pageFor("en", siteKey, { browserChecks, noncommercial }) };
   const terms = { hr: termsPage("hr"), en: termsPage("en") };
   const ipSalt = env.IP_SALT || ticketSecret;
@@ -199,6 +202,8 @@ export function createApp({ env = {}, lookupOpts = {}, limiter, cache, readModul
   return async function handle(request, { ip = "?", waitUntil = () => {} } = {}) {
     const url = new URL(request.url);
     const lang = pickLang(request);
+    // Scanners probing for /.env, /.git/config, /wp-config.php… get a slow 404 (src/tarpit.js).
+    if (tarpit && isTrap(url.pathname)) return tarpitResponse(SECURITY_HEADERS);
     if (request.method !== "GET" && request.method !== "HEAD") return json({ error: msg("get", lang) }, 405, { allow: "GET" });
 
     if (url.pathname === "/" || url.pathname === "/index.html") {

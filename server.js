@@ -31,7 +31,11 @@ http.createServer(async (req, res) => {
   try {
     const out = await app(new Request(`http://${req.headers.host || "localhost"}${req.url}`, { method: req.method, headers }), { ip });
     res.writeHead(out.status, Object.fromEntries(out.headers));
-    if (out.body && req.method !== "HEAD") Readable.fromWeb(out.body).pipe(res); else res.end();
+    if (out.body && req.method !== "HEAD") {
+      const body = Readable.fromWeb(out.body);
+      res.on("close", () => body.destroy()); // stop a slow (tarpit) body when the client hangs up
+      body.pipe(res);
+    } else res.end();
   } catch (e) {
     res.writeHead(500, { "content-type": "text/plain" }); res.end("Greška");
   }

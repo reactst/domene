@@ -17,6 +17,7 @@ release, and fixes, wording and style changes are a patch.
 - The advertising box under the report and the contact prompt in the daily-limit message. The footer links to the source code instead.
 
 ### Added
+- Tarpit: bots probing for config files and secrets (`/.env`, `/.git/`, `/wp-config.php`…) get a slow 404 that takes up to 10 minutes. `TARPIT=0` turns it off.
 - Official records: EU VIES (active VAT number, registered name and address for legal entities), GLEIF (LEI, BIC; matched only on a single exact hit), a link to the register of sole traders.
 - Email: SPF DNS-lookup count with a warning above 10 (RFC 7208), DANE (TLSA) for the main mail server, BIMI logo and VMC links.
 - DNS: HTTPS record with HTTP/3 and ECH.

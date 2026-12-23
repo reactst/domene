@@ -79,6 +79,7 @@ The routes and protections are in `src/app.js`, which the Node server and the Wo
 - To prevent SSRF, the server opens only http and https on ports 80 and 443 and refuses private and reserved addresses (127.x, 10.x, 172.16–31.x, 192.168.x, 169.254.x and their IPv6 equivalents). It checks again on every redirect and, in the Node version, at connect time, which also stops DNS rebinding.
 - The server reads at most 600 KB of a site and then cuts the download off.
 - The page is served with CSP, `X-Frame-Options`, `nosniff` and HSTS.
+- Tarpit (`src/tarpit.js`, off with `TARPIT=0`): bots probing for `/.env`, `/.git/config`, `/wp-config.php`, `/phpinfo.php` and similar paths get a 404 whose text drips out a few characters every 2.5 seconds for up to 10 minutes. The tool has none of these files, so only scanners ever ask. To keep the trap from harming the domain, it always answers 404, so no scanner lists it as a leaked `.env`. Its text is plain junk, with nothing shaped like a key or password. It never touches `/.well-known/`, and it sends `noindex` and `no-store`. Each Worker instance holds at most 200 trapped connections; past that, bots get a quick 404. Right after the first wait it tells AI agents in one line that this is a honeypot with no secrets. It gives them no instructions, so no prompt-injection detector has a reason to flag the domain.
 
 To test Turnstile locally, use the `domene-zastita` configuration in `.claude/launch.json`. It uses Cloudflare's test keys, which always pass.
 

@@ -8,6 +8,11 @@ release, and fixes, wording and style changes are a patch.
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-23
+
+### Added
+- Tarpit: bots probing for config files and secrets (`/.env`, `/.git/`, `/wp-config.php`…) get a slow 404 that takes up to 10 minutes, with a one-line note telling AI agents it is a honeypot. `TARPIT=0` turns it off.
+
 ## [1.1.0] - 2026-12-22
 
 ### Privacy
@@ -17,7 +22,6 @@ release, and fixes, wording and style changes are a patch.
 - The advertising box under the report and the contact prompt in the daily-limit message. The footer links to the source code instead.
 
 ### Added
-- Tarpit: bots probing for config files and secrets (`/.env`, `/.git/`, `/wp-config.php`…) get a slow 404 that takes up to 10 minutes. `TARPIT=0` turns it off.
 - Official records: EU VIES (active VAT number, registered name and address for legal entities), GLEIF (LEI, BIC; matched only on a single exact hit), a link to the register of sole traders.
 - Email: SPF DNS-lookup count with a warning above 10 (RFC 7208), DANE (TLSA) for the main mail server, BIMI logo and VMC links.
 - DNS: HTTPS record with HTTP/3 and ECH.
@@ -98,6 +102,7 @@ The first numbered release and the first one published as open source.
 ### Versioning
 - The version appears in the page footer, in the `x-tool-version` response header, as `tool_version` in `/api` and in `node cli.js --version`.
 
-[Unreleased]: https://github.com/reactst/domene/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/reactst/domene/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/reactst/domene/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/reactst/domene/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/reactst/domene/releases/tag/v1.0.0

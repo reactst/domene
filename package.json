@@ -1,6 +1,6 @@
 {
   "name": "domene",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Who is behind a domain? Checks public sources and reports owner, hosting, email, SSL and security (domene.gintech.hr).",
   "license": "MIT",
   "private": true,

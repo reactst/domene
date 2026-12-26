@@ -51,6 +51,13 @@ test("a malformed tel: link does not lose the analysis", async () => {
   assert.equal((await webReport("example.net")).reachable, true);
 });
 
+test("code in scripts and styles is not read as page text, however the closing tag is written", async () => {
+  const html = `<title>X</title><script>const a = "skriveni@example.hr";</script ><style>/* stil@example.hr */</style\n x>
+    <p>pravi@example.hr</p><a href="mailto:ured%40example.hr">e-mail</a>`.replaceAll("example.hr", "firma.hr");
+  site([[/^http:/, redirect("https://firma.hr/")], [/^https:/, page(html)]]);
+  assert.deepEqual((await webReport("firma.hr")).identity.emails.sort(), ["pravi@firma.hr", "ured@firma.hr"]);
+});
+
 test("a bot-block page is not graded", async () => {
   site([[/^http:/, redirect("https://example.net/")], [/^https:/, () => new Response("Just a moment", { status: 403 })]]);
   const web = await webReport("example.net");
@@ -79,7 +86,7 @@ test("registrableDomain", () => {
 });
 
 test("registry: a subdomain is looked up by its registered domain; an outage is not 'unregistered'", async () => {
-  const rdap = (answer) => { globalThis.fetch = async (url) => String(url).includes("iana.org")
+  const rdap = (answer) => { globalThis.fetch = async (url) => new URL(url).hostname === "data.iana.org"
     ? Response.json({ services: [[["com"], ["https://rdap.example/"]]] }) : answer(String(url)); };
   rdap((u) => (u.endsWith("/domain/google.com") ? Response.json({ events: [{ eventAction: "registration", eventDate: "1997-09-15" }] }) : new Response("", { status: 404 })));
   const sub = await registryReport("mail.google.com", {});

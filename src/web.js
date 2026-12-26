@@ -167,7 +167,7 @@ const decodeEntities = (s) => s.replace(/&(?:#(\d{1,7})|#x([\da-f]{1,6})|([a-z]{
   (m, dec, hex, name) => dec ? fromCode(+dec) : hex ? fromCode(parseInt(hex, 16)) : NAMED[name] ?? m);
 
 const toText = (html) => decodeEntities(html
-  .replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<noscript[\s\S]*?<\/noscript>/gi, " ")
+  .replace(/<script[\s\S]*?<\/script\b[^<>]*>|<style[\s\S]*?<\/style\b[^<>]*>|<noscript[\s\S]*?<\/noscript\b[^<>]*>/gi, " ")
   .replace(/<br\s*\/?>|<\/(p|div|li|h\d|td|tr)>/gi, "\n").replace(/<[^>]+>/g, " "))
   .replace(/[ \t]+/g, " ");
 
@@ -176,7 +176,7 @@ export const ROLE_EMAIL = /^(info|kontakt|contact|ured|office|prodaja|sales|podr
 
 function jsonLd(html) {
   const out = [];
-  for (const m of html.matchAll(/<script[^>]+application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)) {
+  for (const m of html.matchAll(/<script[^>]+application\/ld\+json[^>]*>([\s\S]*?)<\/script\b[^<>]*>/gi)) {
     try {
       const j = JSON.parse(m[1].trim());
       const walk = (x) => { if (Array.isArray(x)) x.forEach(walk); else if (x && typeof x === "object") { out.push(x); if (x["@graph"]) walk(x["@graph"]); } };
@@ -268,7 +268,7 @@ function identity(pages, domain) {
 
   const EMAIL = /[\w.+\-]+@[a-z0-9\-]+(?:\.[a-z0-9\-]+)*\.[a-z]{2,}/gi;
   const emails = uniq([
-    ...[...all.matchAll(/mailto:(?:%20|\s)*([\w.+\-]+(?:@|%40)[a-z0-9\-]+(?:\.[a-z0-9\-]+)*\.[a-z]{2,})/gi)].map((m) => m[1].replace("%40", "@")),
+    ...[...all.matchAll(/mailto:(?:%20|\s)*([\w.+\-]+(?:@|%40)[a-z0-9\-]+(?:\.[a-z0-9\-]+)*\.[a-z]{2,})/gi)].map((m) => m[1].replaceAll("%40", "@")),
     ...[...text.matchAll(EMAIL)].map((m) => m[0]),
   ].map((e) => e.toLowerCase()))
     .filter((e) => !/\.(png|jpe?g|gif|svg|webp|css|js)$|example\.|sentry|wixpress|@\dx|^u00/.test(e))

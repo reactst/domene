@@ -8,6 +8,12 @@ release, and fixes, wording and style changes are a patch.
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-26
+
+### Fixed
+- Scripts and styles closed with a tag like `</script >` are now left out of the page text, so their code is not mistaken for contact or company details.
+- CodeQL findings: every `%40` in a mailto address is decoded, and a test compares the exact host name.
+
 ## [1.3.0] - 2026-12-26
 
 ### Removed
@@ -121,7 +127,8 @@ The first numbered release and the first one published as open source.
 ### Versioning
 - The version appears in the page footer, in the `x-tool-version` response header, as `tool_version` in `/api` and in `node cli.js --version`.
 
-[Unreleased]: https://github.com/reactst/domene/compare/v1.3.0...HEAD
+[Unreleased]: https://github.com/reactst/domene/compare/v1.3.1...HEAD
+[1.3.1]: https://github.com/reactst/domene/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/reactst/domene/compare/v1.2.1...v1.3.0
 [1.2.1]: https://github.com/reactst/domene/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/reactst/domene/compare/v1.1.0...v1.2.0

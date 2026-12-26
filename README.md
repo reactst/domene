@@ -3,7 +3,7 @@
 Enter a domain and the tool checks public sources and returns a structured report: a summary, a security grade from A to F,
 findings ranked by severity, and all the raw data as JSON and as a web page. It runs at [domene.gintech.hr](https://domene.gintech.hr).
 
-The current version is 1.3.0. [CHANGELOG.md](CHANGELOG.md) lists the changes.
+The current version is 1.3.1. [CHANGELOG.md](CHANGELOG.md) lists the changes.
 
 ## What it checks
 

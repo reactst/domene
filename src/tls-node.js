@@ -2,6 +2,8 @@ import tls from "node:tls";
 import { guardedLookup } from "./node-target.js";
 
 // Reads the live certificate a server presents on port 443 (Node only).
+// Verification does not stop the connection on purpose: the report must also show expired, self-signed and
+// mismatched certificates. The result of the check is returned as `authorized`, and no data is sent or read.
 export function tlsNode(host, timeoutMs = 7000) {
   return new Promise((resolve, reject) => {
     const sock = tls.connect({ host, port: 443, servername: host, rejectUnauthorized: false, lookup: guardedLookup }, () => {

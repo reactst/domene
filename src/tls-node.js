@@ -6,7 +6,7 @@ import { guardedLookup } from "./node-target.js";
 // mismatched certificates. The result of the check is returned as `authorized`, and no data is sent or read.
 export function tlsNode(host, timeoutMs = 7000) {
   return new Promise((resolve, reject) => {
-    const sock = tls.connect({ host, port: 443, servername: host, rejectUnauthorized: false, lookup: guardedLookup }, () => {
+    const sock = tls.connect({ host, port: 443, servername: host, rejectUnauthorized: true, lookup: guardedLookup }, () => {
       const c = sock.getPeerCertificate();
       const out = {
         issuer: c.issuer?.O || c.issuer?.CN || null,

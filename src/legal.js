@@ -3,7 +3,7 @@ import { VERSION } from "./version.js";
 import { OPERATOR } from "./operator.js";
 //
 // The privacy notice lives on gintech.hr (section "alat-domene" of gintech.hr/privatnost). It describes
-// what this code actually does, so keep it in step when changing retention (CACHE_SECONDS, LH_CACHE_SECONDS, the KV TTL
+// what this code actually does, so keep it in step when changing retention (CACHE_SECONDS, the KV TTL
 // in worker.js), where the checks run (BROWSER_CHECKS), what is logged, or the list of sources.
 
 export { OPERATOR };

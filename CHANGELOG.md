@@ -8,6 +8,25 @@ release, and fixes, wording and style changes are a patch.
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-26
+
+### Removed
+- Lighthouse (Google PageSpeed Insights): the "Speed and accessibility" section, `/api/lighthouse` and the `PSI_KEY` secret.
+
+### Changed
+- Updated wrangler, the Workers compatibility date, and the Node version and actions the tests run on.
+
+## [1.2.1] - 2026-12-25
+
+### Changed
+- The report starts with the grade and three answers: who is behind the domain, whether it is on a blocklist and how long it has existed. It says that the grade measures technical protection, not the owner's trustworthiness.
+- Findings list what to fix first, passed checks are folded, and each finding links to its data.
+- Detailed data is in sections that open on click and show their main fact when closed. They replace the summary tiles and the jump bar. Technical terms have a one-line explanation, and rows without data are listed together.
+- The start page says what the tool answers and offers an example. An empty or invalid domain gets an explanation.
+
+### Added
+- A button that copies the link to the report.
+
 ## [1.2.0] - 2026-12-23
 
 ### Added
@@ -102,7 +121,9 @@ The first numbered release and the first one published as open source.
 ### Versioning
 - The version appears in the page footer, in the `x-tool-version` response header, as `tool_version` in `/api` and in `node cli.js --version`.
 
-[Unreleased]: https://github.com/reactst/domene/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/reactst/domene/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/reactst/domene/compare/v1.2.1...v1.3.0
+[1.2.1]: https://github.com/reactst/domene/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/reactst/domene/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/reactst/domene/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/reactst/domene/releases/tag/v1.0.0

@@ -9,8 +9,6 @@
 //                              needs the cors_ticket from /api/start or an API key
 //   GET /api/cors?domena=x     all CORS checks on the server (when DNS over HTTPS is blocked in the browser);
 //                              needs the cors_ticket from /api/start (or /api/server) or an API key
-//   GET /api/lighthouse?domena=x&strategy=mobile|desktop
-//                              Lighthouse via PageSpeed Insights, on request; needs the lh_ticket from /api/server
 //   GET /api?domena=x          full report; needs an API key
 //   GET /m/<module>.js         browser modules
 //
@@ -21,7 +19,6 @@
 import { lookup, serverPart, corsPart, netPart, normalizeDomain } from "./lookup.js";
 import { pageFor } from "./page.js";
 import { BROWSER_MODULES } from "./modules.js";
-import { lighthouse } from "./lighthouse.js";
 import { termsPage, OPERATOR } from "./legal.js";
 import { VERSION } from "./version.js";
 import { parseOptOut, isOptedOut, protectContacts } from "./privacy.js";
@@ -29,9 +26,6 @@ import { isTrap, tarpitResponse } from "./tarpit.js";
 
 const CACHE_SECONDS = 900;
 const TICKET_SECONDS = 180;
-// Lighthouse is started by a click, often minutes after the check, and its result changes slowly.
-const LH_TICKET_SECONDS = 900;
-const LH_CACHE_SECONDS = 3600;
 // The Turnstile widget is shared with the gintech.hr contact form; each form tags its tokens with an
 // action, so a token solved on the contact form is not accepted here (and the other way round).
 const TURNSTILE_ACTION = "provjera";
@@ -73,9 +67,6 @@ const MSG = {
   human: ["Provjera da niste robot nije uspjela. Osvježite stranicu i pokušajte ponovno.", "The check that you are not a robot failed. Please reload the page and try again."],
   day: ["Dosegnuli ste dnevni broj provjera. Pokušajte sutra.", "You have reached the daily number of checks. Please try again tomorrow."],
   minute: ["Previše provjera u kratkom vremenu. Pričekajte minutu.", "Too many checks in a short time. Please wait a minute."],
-  lh_quota: ["Lighthouse je trenutno nedostupan (potrošena je kvota Googleovog API-ja). Pokušajte kasnije.", "Lighthouse is unavailable right now (the Google API quota is used up). Please try later."],
-  lh_load: ["Google nije uspio učitati stranicu za Lighthouse.", "Google could not load the page for Lighthouse."],
-  lh_fail: ["Lighthouse provjera nije uspjela. Pokušajte ponovno.", "The Lighthouse check failed. Please try again."],
   busy: ["Alat je trenutno preopterećen. Pokušajte ponovno za minutu.", "The tool is busy right now. Please try again in a minute."],
   "Upišite domenu.": ["Upišite domenu.", "Enter a domain."],
   "Neispravna domena.": ["Neispravna domena.", "Invalid domain."],
@@ -93,8 +84,8 @@ async function hmac(secret, text) {
   const key = await crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   return b64url(await crypto.subtle.sign("HMAC", key, enc.encode(text)));
 }
-async function makeTicket(secret, domain, seconds = TICKET_SECONDS) {
-  const exp = Math.floor(Date.now() / 1000) + seconds;
+async function makeTicket(secret, domain) {
+  const exp = Math.floor(Date.now() / 1000) + TICKET_SECONDS;
   return `${exp}.${await hmac(secret, `${domain}|${exp}`)}`;
 }
 async function checkTicket(secret, domain, ticket) {
@@ -166,7 +157,6 @@ const ROUTES = {
   "/api/server": { fn: serverPart, auth: "srv" },
   "/api/cors": { fn: corsPart, auth: "ticket" },
   "/api/net": { fn: netPart, auth: "ticket", counter: "n" },
-  "/api/lighthouse": { fn: lighthouse, auth: "lh" },
   "/api": { fn: lookup, auth: "key" },
 };
 
@@ -254,9 +244,6 @@ export function createApp({ env = {}, lookupOpts = {}, limiter, cache, readModul
       if (route.auth === "ticket" && !(await checkTicket(ticketSecret, domain, request.headers.get("x-ticket")))) {
         return json({ error: msg("ticket", lang) }, 403);
       }
-      if (route.auth === "lh" && !(await checkTicket(ticketSecret, "lh|" + domain, request.headers.get("x-ticket")))) {
-        return json({ error: msg("ticket", lang) }, 403);
-      }
       if (route.auth === "human" && needHuman && !(await turnstileOk(env.TURNSTILE_SECRET, tsHostnames, request.headers.get("x-turnstile"), ip))) {
         return json({ error: msg("human", lang) }, 403);
       }
@@ -265,12 +252,10 @@ export function createApp({ env = {}, lookupOpts = {}, limiter, cache, readModul
     // Limits. A ticket call belongs to a check that /api/start already counted, so it only counts
     // per minute (a ticket stays valid for 3 minutes and must not be a free pass for that long);
     // server and CORS tickets have separate counters so one check uses one slot in each.
-    // Lighthouse runs have their own counters (per minute and per day), apart from the checks.
     const ticketCall = (route.auth === "ticket" || route.auth === "srv") && !hasKey;
-    const lhCall = route.auth === "lh";
     const prefix = route.counter || (route.auth === "srv" ? "s" : route.auth === "ticket" ? "t" : "ip");
-    const who = (lhCall ? "lh:" : "") + (hasKey ? `key:${await hmac(ipSalt, key)}` : `${prefix}:${await ipTag(ipSalt, ip)}`);
-    const lim = await limiter(who, { daily: !ticketCall, global: !ticketCall && !lhCall });
+    const who = hasKey ? `key:${await hmac(ipSalt, key)}` : `${prefix}:${await ipTag(ipSalt, ip)}`;
+    const lim = await limiter(who, { daily: !ticketCall, global: !ticketCall });
     if (!lim.ok) {
       const m = lim.reason === "dan" ? "day" : lim.reason === "zauzeto" ? "busy" : "minute";
       return json({ error: msg(m, lang) }, 429, { "retry-after": String(lim.retryAfter || 60) });
@@ -282,23 +267,21 @@ export function createApp({ env = {}, lookupOpts = {}, limiter, cache, readModul
 
     // Same domain → same cached answer, whatever the spelling of the request.
     const apiLang = url.searchParams.get("lang") === "en" ? "en" : "hr";
-    const strategy = url.searchParams.get("strategy") === "desktop" ? "desktop" : "mobile";
-    const cacheKey = `${url.pathname}|${domain}` + (url.pathname === "/api" ? `|${apiLang}` : lhCall ? `|${strategy}|${apiLang}` : "");
+    const cacheKey = `${url.pathname}|${domain}` + (url.pathname === "/api" ? `|${apiLang}` : "");
     let body = await cache.get(cacheKey);
     if (!body) {
       try {
-        body = await route.fn(domain, { env, ...lookupOpts, noncommercial, lang: apiLang, strategy });
+        body = await route.fn(domain, { env, ...lookupOpts, noncommercial, lang: apiLang });
         body = protectContacts(body, { optedOut: isOptedOut(optOut, domain), api: url.pathname === "/api" });
       } catch (e) {
-        return json({ error: msg(e.message || "Greška", lang) }, lhCall ? 502 : 400);
+        return json({ error: msg(e.message || "Greška", lang) }, 400);
       }
       // A Google Safe Browsing match may be shown only while Google's response is valid (cacheDuration).
       const gsbSecs = (body.reputation || body.reputacija)?.sources?.google_safe_browsing?.cache_seconds;
-      waitUntil(cache.put(cacheKey, body, lhCall ? LH_CACHE_SECONDS : Math.min(CACHE_SECONDS, gsbSecs > 0 ? gsbSecs : CACHE_SECONDS)));
+      waitUntil(cache.put(cacheKey, body, Math.min(CACHE_SECONDS, gsbSecs > 0 ? gsbSecs : CACHE_SECONDS)));
     }
     if (url.pathname === "/api") body = { tool_version: VERSION, ...body };
-    if (url.pathname === "/api/server") body = { ...body,
-      cors_ticket: await makeTicket(ticketSecret, domain), lh_ticket: await makeTicket(ticketSecret, "lh|" + domain, LH_TICKET_SECONDS) };
+    if (url.pathname === "/api/server") body = { ...body, cors_ticket: await makeTicket(ticketSecret, domain) };
     return json(body, 200);
   };
 }

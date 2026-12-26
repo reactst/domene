@@ -3,7 +3,7 @@
 Enter a domain and the tool checks public sources and returns a structured report: a summary, a security grade from A to F,
 findings ranked by severity, and all the raw data as JSON and as a web page. It runs at [domene.gintech.hr](https://domene.gintech.hr).
 
-The current version is 1.1.0. [CHANGELOG.md](CHANGELOG.md) lists the changes.
+The current version is 1.3.0. [CHANGELOG.md](CHANGELOG.md) lists the changes.
 
 ## What it checks
 
@@ -131,7 +131,7 @@ The free tiers of some sources allow only non-commercial use, so they are **off 
 
 `NONCOMMERCIAL_SOURCES = "1"` turns them on. The copy at domene.gintech.hr sets it in `wrangler.toml`: the tool is open source, free, and has no ads, no promotion of paid services, no paid plans and no paid API. If you run your own copy, set it only if your use is non-commercial too, or once you hold a commercial licence or written permission from each provider (Shodan membership or API plan, Spamhaus/abuse.ch commercial API, Google Web Risk). The page then shows "off: the source is free for non-commercial use only" in place of those results.
 
-The other sources allow this use: RDAP and WHOIS of the registries (queried one domain at a time, on a user's request, without storing or bulk-collecting the data), DNS over HTTPS (Cloudflare), Certspotter (SSLMate free tier), Team Cymru and RIR RDAP, the Wayback Machine, endoflife.date, the WordPress.org API, IANA, Google PageSpeed Insights (with an API key), EU VIES (the Commission's public VAT check), GLEIF (CC0), RIPEstat (free; the tool names itself with `sourceapp`), PeeringDB (anonymous lookups; concurrent ones for one AS share a request), CISA KEV (public domain), Tranco (research list, free), hstspreload.org, MDN HTTP Observatory, the Green Web Foundation API and crt.sh. urlscan.io and the HAW archive are only linked, not queried. The registries' RDAP terms (DENIC, SWITCH and others) allow technical and administrative lookups but not advertising; the tool asks about one domain at a time, when a user requests it, and stores nothing.
+The other sources allow this use: RDAP and WHOIS of the registries (queried one domain at a time, on a user's request, without storing or bulk-collecting the data), DNS over HTTPS (Cloudflare), Certspotter (SSLMate free tier), Team Cymru and RIR RDAP, the Wayback Machine, endoflife.date, the WordPress.org API, IANA, EU VIES (the Commission's public VAT check), GLEIF (CC0), RIPEstat (free; the tool names itself with `sourceapp`), PeeringDB (anonymous lookups; concurrent ones for one AS share a request), CISA KEV (public domain), Tranco (research list, free), hstspreload.org, MDN HTTP Observatory, the Green Web Foundation API and crt.sh. urlscan.io and the HAW archive are only linked, not queried. The registries' RDAP terms (DENIC, SWITCH and others) allow technical and administrative lookups but not advertising; the tool asks about one domain at a time, when a user requests it, and stores nothing.
 
 For a sole trader or a person, VIES returns the owner's own name and often a home address. The tool keeps only whether the VAT number is active and shows VIES's name and address for legal entities (d.o.o., d.d., institutions) only. Check each provider's terms again before you change what the tool asks them, and whenever you add a source.
 

@@ -29,6 +29,16 @@ test("no advertising; the page says what is kept; the field has a label", () => 
   }
 });
 
+test("the page script parses, keeps the form on the page, and has English for its own texts", () => {
+  const js = pageFor("en").match(/<script type="module">([\s\S]*?)<\/script>/)[1];
+  assert.doesNotThrow(() => new Function(js.replace(/^import .*$/gm, "").replace(/^/, "return async () => {") + "}"));
+  assert.match(js, /addEventListener\("submit", \(e\) => \{\s*e\.preventDefault\(\)/);
+  const en = js.slice(js.indexOf("const EN = {"), js.indexOf("const FORMS"));
+  // Texts with Croatian letters; the rest are mostly names that are the same in both languages.
+  const missing = [...js.matchAll(/\bt\("([^"]*[čćžšđ][^"]*)"/gi)].map((m) => m[1]).filter((k) => !en.includes(JSON.stringify(k) + ":"));
+  assert.deepEqual(missing, []);
+});
+
 test("the API stays closed without a key or ticket", async () => {
   assert.equal((await get("/api?domena=example.com")).status, 401);
   assert.equal((await get("/api/server?domena=example.com")).status, 403);

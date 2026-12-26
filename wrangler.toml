@@ -1,6 +1,6 @@
 name = "domene"
 main = "src/worker.js"
-compatibility_date = "2026-12-01"
+compatibility_date = "2026-12-17"
 
 # Public address. Cloudflare creates the DNS record and certificate on deploy (gintech.hr is on Cloudflare).
 routes = [{ pattern = "domene.gintech.hr", custom_domain = true }]
@@ -22,8 +22,7 @@ binding = "ASSETS"
 
 [vars]
 # Public Turnstile site key (Cloudflare dashboard → Turnstile). Secrets go in with
-# `npx wrangler secret put`: TURNSTILE_SECRET, TICKET_SECRET, API_KEYS, PSI_KEY (Google API key for Lighthouse,
-# restricted to the PageSpeed Insights API).
+# `npx wrangler secret put`: TURNSTILE_SECRET, TICKET_SECRET, API_KEYS.
 TURNSTILE_SITE_KEY = "0x4AAAAAAFPZbpUkQb7fiwjk" # same widget as the gintech.hr contact form (action "provjera" here, "contact" there)
 LIMIT_PER_DAY = "100"
 # Pages that may send Turnstile tokens to this Worker (no localhost in production).

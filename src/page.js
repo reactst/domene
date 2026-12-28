@@ -10,7 +10,7 @@ export const PAGE = `<!DOCTYPE html>
 <meta name="description" content="Besplatna provjera domene: vlasnik, OIB, hosting, e-mail, SSL, sigurnost i crne liste.">
 <link rel="canonical" href="__ORIGIN__/?lang=hr">
 <link rel="alternate" hreflang="hr" href="__ORIGIN__/?lang=hr">
-<link rel="alternate" hreflang="en" href="__ORIGIN__/?lang=en">
+<link rel="alternate" hreflang="en" href="__ORIGIN__/">
 <link rel="alternate" hreflang="x-default" href="__ORIGIN__/">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <meta property="og:type" content="website">
@@ -65,9 +65,11 @@ export const PAGE = `<!DOCTYPE html>
   .head .sub{color:var(--mute)}.head .say{font-size:17px;margin:2px 0}
   /* The three questions people come with; each opens the section with the evidence. */
   .ask{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:10px}
-  .ask a{display:block;color:#fff;text-decoration:none;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
-  .ask a:hover{border-color:var(--g)}
+  .ask .card{position:relative;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+  .ask .card:hover,.ask .card:focus-within{border-color:var(--g)}
   .ask .k{color:var(--mute);font-size:14px}
+  .ask a.v{display:block;color:#fff;text-decoration:none}.ask a.v::after{content:"";position:absolute;inset:0;border-radius:14px}
+  .ask .q{z-index:1}.ask .v.yes{color:var(--g)}.ask .v.no{color:var(--c)}.ask .v.young{color:var(--y)}
   .ask .v{font-size:19px;font-weight:700;line-height:1.3;margin:3px 0}
   .ask .s{color:var(--mute);font-size:14px;line-height:1.4}
   .f{display:flex;gap:12px;align-items:flex-start;padding:12px 16px;border-radius:12px;margin-bottom:8px;background:var(--card);border:1px solid var(--line)}
@@ -80,7 +82,15 @@ export const PAGE = `<!DOCTYPE html>
   table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
   td,th{padding:10px 14px;text-align:left;font-weight:400;border-bottom:1px solid var(--line);vertical-align:top;font-size:15px}
   td:first-child,th{color:#cfd5d1;width:38%;font-size:14px}
-  th .what{display:block;color:var(--mute);font-size:13px;line-height:1.4;margin-top:1px}
+  /* The circle is small; ::before makes the area to hover or tap bigger. */
+  .q{position:relative;display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;padding:0;margin:0 0 0 7px;vertical-align:1px;flex:none;
+    border:1px solid #4a544e;border-radius:50%;background:none;color:#b9c1bc;font:600 11px/1 system-ui,-apple-system,"Segoe UI",sans-serif;letter-spacing:0;cursor:help}
+  .q::before{content:"";position:absolute;inset:-9px}
+  .q:hover,.q[aria-expanded="true"]{background:var(--g);border-color:var(--g);color:#06110b}
+  .q:focus-visible{border-radius:50%}
+  #tip{position:fixed;z-index:10;max-width:min(320px,calc(100vw - 24px));padding:11px 14px;border-radius:12px;background:#1b221e;border:1px solid #3b4740;color:#e9edea;font-size:14px;line-height:1.5;box-shadow:0 10px 30px #000a}
+  #tip[hidden]{display:none}
+  .hd{padding:2px 0}
   tr:last-child td,tr:last-child th{border-bottom:0}
   .chips{display:flex;flex-wrap:wrap;gap:6px}
   .chip{background:#18201b;border:1px solid var(--line);border-radius:20px;padding:3px 10px;font-size:13px}
@@ -128,7 +138,7 @@ export const PAGE = `<!DOCTYPE html>
     h2{font-size:19px;margin:28px 0 10px}
     p.lead{font-size:15px;margin-bottom:20px}
     form{flex-direction:column}
-    button{padding:15px}
+    form button{padding:15px}
     .hint{font-size:14px}
     .learn{grid-template-columns:1fr;gap:16px;margin-top:28px}
     body.has h1{font-size:20px;margin:18px 0 10px}
@@ -171,6 +181,7 @@ export const PAGE = `<!DOCTYPE html>
   <div id="ts"></div>
   <p id="st" class="vh" role="status"></p>
   <div id="out"></div>
+  <div id="tip" role="tooltip" hidden></div>
   <ul class="learn">
     <li><b>Tko stoji iza nje</b>Naziv, OIB i kontakti, ako su javno objavljeni.</li>
     <li><b>Je li na crnoj listi</b>Provjera na listama za phishing, malware i spam.</li>
@@ -195,6 +206,10 @@ const BROWSER_CHECKS = "__BROWSER_CHECKS__";
 // true only when the operator set NONCOMMERCIAL_SOURCES=1 (sources free for non-commercial use only).
 const NONCOMMERCIAL = "__NONCOMMERCIAL__";
 const EN = {
+  "Objašnjenje: ": "Explanation: ", "Ocjena ": "Grade ", "Ocjena": "Grade", "Zaključana od prijenosa": "Locked against transfer", "i na razini registra": "also at the registry itself",
+  "Stanje domene": "Domain state", "u postupku brisanja": "being deleted", "zaustavljena (hold)": "on hold", "prijenos je u tijeku": "a transfer is in progress",
+  "izričito ne prima mail (null MX)": "explicitly accepts no mail (null MX)", "DMARC izvještaji": "DMARC reports", "Povratni DNS mail servera (PTR)": "Mail server reverse DNS (PTR)",
+  "ne vodi natrag na ": "does not lead back to ", "potvrđen": "confirmed", "odredište ne postoji": "target does not exist", "moguće preuzimanje": "possible takeover",
   "Standardi, ugled i arhive": "Standards, reputation and archives", "EU VIES (PDV)": "EU VIES (VAT)", "aktivan PDV broj": "active VAT number",
   "nije u EU sustavu PDV-a (česta pojava kod obrta i malih tvrtki)": "not in the EU VAT system (common for sole traders and small firms)",
   "LEI (GLEIF)": "LEI (GLEIF)", "Obrtni registar": "Register of sole traders", "pretraži obrt": "search the register",
@@ -227,19 +242,6 @@ const EN = {
   "Sigurnosna zaglavlja: ocjena ": "Security headers: grade ", "Nije ni na jednoj provjerenoj listi": "Not on any list checked", "Na crnoj listi": "On a blocklist",
   "nema podataka": "no data", "vrijedi do ": "valid until ", "aktivnih: ": "live: ", "DNS pružatelj": "DNS provider",
   "Ovo nije ispravna domena. Upišite je ovako: primjer.hr": "This is not a valid domain. Type it like this: example.com",
-  "EU popis aktivnih PDV brojeva.": "The EU's list of active VAT numbers.", "Međunarodna oznaka pravne osobe.": "An international identifier for legal entities.",
-  "Serveri koji upravljaju DNS-om domene.": "The servers that run the domain's DNS.", "Štiti DNS odgovore od krivotvorenja.": "Protects DNS answers from being forged.",
-  "Serveri koji primaju mail.": "The servers that receive the mail.", "Popis servera koji smiju slati mail s ove domene.": "The list of servers allowed to send mail from this domain.",
-  "Što primatelj treba učiniti s lažnim mailom s ove domene.": "What receivers should do with forged mail from this domain.",
-  "Digitalni potpis kojim se dokazuje da je mail stvarno s ove domene.": "A digital signature proving that mail really comes from this domain.",
-  "Uz više od 10 upita SPF prestaje raditi.": "Above 10 lookups SPF stops working.", "Traži šifriranu vezu pri slanju maila ovoj domeni.": "Requires an encrypted connection when sending mail to this domain.",
-  "Izvještaji o neuspjelim šifriranim vezama.": "Reports about failed encrypted connections.", "Potvrda certifikata mail servera preko DNS-a.": "Confirms the mail server's certificate through DNS.",
-  "Jedan certifikat za sve poddomene.": "One certificate for all subdomains.", "Javni popisi izdanih certifikata.": "Public records of issued certificates.",
-  "Broj mreže kojoj adresa pripada.": "The number of the network the address belongs to.", "Mreža posrednika koja ubrzava i štiti stranicu.": "An intermediary network that speeds up and protects the site.",
-  "Potvrda da mreža smije objavljivati ovu adresu.": "Confirms that the network may announce this address.", "Javno poznati sigurnosni propusti u softveru servera.": "Publicly known security flaws in the server's software.",
-  "Upute pregledniku koje otežavaju napade.": "Instructions to the browser that make attacks harder.", "Brža veza (HTTP/3) i skrivanje naziva stranice od mreže (ECH).": "A faster connection (HTTP/3) and hiding the site's name from the network (ECH).",
-  "Preglednik stranicu uvijek otvara preko HTTPS-a.": "Browsers always open the site over HTTPS.", "Mozillina ocjena sigurnosti stranice.": "Mozilla's security grade for the site.",
-  "Kontakt za prijavu sigurnosnih propusta.": "Where to report security flaws.", "Manji broj znači posjećeniju stranicu.": "A lower number means a more visited site.",
   "OIB": "OIB (HR company ID)", "E-mail": "Email", "Poddomene": "Subdomains",
   "Tko stoji iza": "Who is behind it", "Domena": "Domain",
   "Server i hosting": "Server and hosting", "Web stranica": "Website", "Crne liste": "Blocklists",
@@ -276,7 +278,122 @@ const EN = {
   "udaljeni pristup": "remote access", "aktivna": "live", "ne postoji u DNS-u": "not in DNS", "certifikat do ": "certificate until ",
   " u CT logovima certifikata": " in certificate CT logs", " · aktivno ": " · live: ", " od ": " of ", " provjerenih": " checked",
   "Nema poddomena u CT logovima.": "No subdomains in the CT logs.", "Poddomene nisu provjerene: ": "Subdomains were not checked: ",
-  "Crveno označene vode na razvoj, administraciju ili udaljeni pristup i vrijedi provjeriti jesu li zaštićene.": "The ones marked red lead to development, administration or remote access, and it is worth checking that they are protected.",
+  "Neke vode na razvoj, administraciju ili udaljeni pristup (označene crveno) i vrijedi provjeriti jesu li zaštićene.": "Some lead to development, administration or remote access (marked red), and it is worth checking that they are protected.",
+};
+// What each section answers, shown at its top: [Croatian, English].
+const INTRO = {
+  who: ["Podaci o vlasniku: sa same stranice, iz registra domena i iz službenih evidencija.", "Details of the owner: from the website itself, the domain registry and official records."],
+  lists: ["Javni popisi stranica i servera koji šire prijevare, zlonamjerni softver ili spam.", "Public lists of sites and servers that spread scams, malware or spam."],
+  domain: ["Gdje je i do kada domena registrirana i kako je zaštićena.", "Where the domain is registered, until when, and how it is protected."],
+  web: ["Kako stranica odgovara, čime je izrađena i kako štiti posjetitelje.", "How the site responds, what it is built with and how it protects visitors."],
+  cert: ["Certifikat šifrira vezu između posjetitelja i stranice.", "The certificate encrypts the connection between visitors and the site."],
+  mail: ["Tko vodi e-mail domene i može li netko drugi slati lažne mailove u njezino ime.", "Who runs the domain's email, and whether someone else can send forged mail in its name."],
+  subs: ["Adrese ispred domene (npr. shop.primjer.hr) pronađene u javnim popisima certifikata.", "Addresses in front of the domain (such as shop.example.com) found in public certificate records."],
+  host: ["Na kojem je serveru stranica, tko njime upravlja i što je na njemu otvoreno prema internetu.", "Which server the site is on, who runs it and what it leaves open to the internet."],
+  std: ["Dodatni standardi, popularnost stranice i javne arhive. Većina stranica nema sve ovo.", "Extra standards, the site's popularity and public archives. Most sites do not have all of these."],
+};
+// Explanations behind the question marks, by Croatian label: [Croatian, English].
+const HELP = {
+  "Ocjena": ["Od A (najbolje) do F. Kreće se od 100 bodova i oduzima za svaki pronađeni problem. Točan izračun je ispod popisa nalaza.", "From A (best) to F. It starts at 100 points and loses some for each problem found. The exact calculation is below the list of findings."],
+  "Što smo pronašli": ["Kritično: opasnost koju treba riješiti odmah. Upozorenje: stvarna slabost koju treba popraviti. Preporuka: dobro je imati, ali nije hitno.", "Critical: a danger to deal with right away. Warning: a real weakness that should be fixed. Recommendation: good to have, but not urgent."],
+  "Tko stoji iza nje?": ["Naziv iz registra domena ili sa same stranice. Naziv sa stranice upisao je vlasnik stranice, pa ga vrijedi usporediti sa službenim registrom.", "The name from the domain registry or from the website itself. A name on the website was written by the site's owner, so it is worth comparing with an official register."],
+  "Je li na crnoj listi?": ["Provjeravamo javne popise opasnih stranica. Ako domena nije na njima, to ne jamči da je sigurna: nove prijevare tek treba prijaviti.", "We check public lists of dangerous sites. Not being on them does not guarantee that a domain is safe: new scams have yet to be reported."],
+  "Koliko dugo postoji?": ["Lažne trgovine i prijevare često koriste domene stare nekoliko tjedana. Starija domena je dobar znak, ali nije jamstvo.", "Fake shops and scams often use domains that are a few weeks old. An older domain is a good sign, but not a guarantee."],
+
+  "Tvrtka (sa stranice)": ["Naziv tvrtke koji smo našli u tekstu stranice.", "The company name we found in the site's text."],
+  "OIB": ["Hrvatski identifikacijski broj tvrtke ili osobe. Provjerili smo da je broj ispravno sastavljen, a kome pripada pokazuje Sudski registar.", "The Croatian ID number of a company or person. We checked that the number is well formed; the Court register shows whom it belongs to."],
+  "Adresa": ["Adresa navedena na stranici.", "The address stated on the website."],
+  "EU VIES (PDV)": ["EU popis aktivnih PDV brojeva. Aktivan broj znači da tvrtka s tim OIB-om postoji i da je u sustavu PDV-a.", "The EU's list of active VAT numbers. An active number means that a company with this ID exists and is registered for VAT."],
+  "LEI (GLEIF)": ["Međunarodna oznaka pravne osobe. Imaju je uglavnom banke i veće tvrtke.", "An international identifier for legal entities. Mostly banks and larger companies have one."],
+  "Obrtni registar": ["Službeni popis obrta u Hrvatskoj, u kojem možete provjeriti vlasnika.", "Croatia's official register of sole traders, where you can check the owner."],
+  "Banka": ["Banke spomenute na stranici, obično uz podatke za plaćanje.", "Banks mentioned on the website, usually with the payment details."],
+  "Vlasnik (registar)": ["Na koga domena glasi u registru. Za privatne osobe, a često i za tvrtke, podatak je skriven zbog zaštite osobnih podataka.", "Who the domain is registered to. For individuals, and often for companies, this is hidden to protect personal data."],
+  "Država vlasnika": ["Država koju je vlasnik naveo pri registraciji domene.", "The country the owner gave when registering the domain."],
+  "E-mail adrese": ["Adrese objavljene na stranici. Adresa na istoj domeni ulijeva više povjerenja od besplatne (npr. Gmail).", "Addresses published on the website. One on the same domain inspires more trust than a free one (such as Gmail)."],
+  "Telefoni": ["Brojevi objavljeni na stranici.", "Numbers published on the website."],
+  "Društvene mreže": ["Profili na koje stranica vodi. Provjerite vode li i profili natrag na ovu stranicu.", "Profiles the website links to. Check that the profiles link back to this website too."],
+
+  "Registrirana domena": ["Upisali ste poddomenu. Registar vodi podatke za ovu, glavnu domenu.", "You entered a subdomain. The registry keeps its records for this main domain."],
+  "Registar": ["Ustanova koja vodi sve domene s istim nastavkom, npr. CARNET za .hr.", "The organisation that runs all domains with the same ending, such as CARNET for .hr."],
+  "Registrar": ["Tvrtka preko koje je domena kupljena i kod koje se obnavlja.", "The company the domain was bought through and is renewed with."],
+  "Registrirana": ["Dan kad je domena prvi put registrirana.", "The day the domain was first registered."],
+  "Istječe": ["Ako se domena do tada ne obnovi, prestaje raditi, a kasnije je može registrirati netko drugi.", "Unless it is renewed by then, the domain stops working and someone else can later register it."],
+  "Zaključana od prijenosa": ["Domena se ne može prebaciti drugom registraru dok je vlasnik ne otključa. To otežava krađu domene. Zaključavanje na razini registra je još stroža zaštita.", "The domain cannot move to another registrar until the owner unlocks it. This makes it harder to steal. A lock at the registry itself is stricter still."],
+  "Stanje domene": ["Poseban status koji je postavio registar: domena je zaustavljena, briše se ili se prenosi drugom registraru.", "A special status set by the registry: the domain is on hold, being deleted or moving to another registrar."],
+  "Nameserveri": ["Serveri koji internetu govore gdje su stranica i e-mail ove domene.", "The servers that tell the internet where this domain's website and email are."],
+  "DNSSEC": ["Digitalni potpis DNS podataka. Sprječava da netko posjetitelje krivotvorenim odgovorom odvede na lažnu stranicu.", "A digital signature on DNS data. It stops someone from sending visitors to a fake site with a forged answer."],
+  "CAA (tko smije izdati SSL)": ["Popis tvrtki koje smiju izdati certifikat za ovu domenu. Bez njega ga smije izdati bilo koji izdavatelj.", "The companies allowed to issue a certificate for this domain. Without this list, any issuer may."],
+  "Web arhiva": ["Prva spremljena snimka stranice u javnoj arhivi. Pokazuje koliko dugo stranica postoji i kako je prije izgledala.", "The first saved copy of the site in a public archive. It shows how long the site has existed and what it used to look like."],
+  "DNS pružatelj": ["Tvrtka koja održava DNS zapise domene.", "The company that hosts the domain's DNS records."],
+  "Povezani servisi (verifikacije)": ["Servisi kojima je vlasnik preko DNS-a potvrdio da je domena njegova, npr. Google ili Microsoft.", "Services to which the owner proved through DNS that the domain is theirs, such as Google or Microsoft."],
+
+  "Pružatelj": ["Tvrtka kod koje je e-mail ove domene.", "The company that handles this domain's email."],
+  "MX": ["Serveri koji primaju mail za ovu domenu. „Null MX” znači da vlasnik izričito kaže da domena ne prima mail.", "The servers that receive this domain's mail. A “null MX” is the owner's explicit statement that the domain accepts no mail."],
+  "Smiju slati u ime domene (SPF)": ["Servisi za slanje maila koje smo prepoznali u SPF zapisu.", "Mail-sending services we recognised in the SPF record."],
+  "SPF": ["Popis servera koji smiju slati mail s ove domene. Pomaže primateljima prepoznati lažne mailove.", "The list of servers allowed to send mail from this domain. It helps receivers spot forged mail."],
+  "DMARC": ["Govori primatelju što učiniti s lažnim mailom: p=none samo prati, p=quarantine šalje u spam, a p=reject ga odbija.", "Tells receivers what to do with forged mail: p=none only monitors, p=quarantine sends it to spam and p=reject refuses it."],
+  "DMARC izvještaji": ["Primatelji mogu vlasniku slati izvještaje o tome tko šalje mail u ime domene. Ovdje je kome izvještaji idu.", "Receivers can send the owner reports on who sends mail in the domain's name. This shows who gets the reports."],
+  "Povratni DNS mail servera (PTR)": ["Naziv upisan uz IP adresu servera. Treba voditi natrag na istu adresu, inače primatelji mail s nje često stavljaju u spam. Provjeravamo server koji prima mail; domena može slati preko drugog.", "The name registered for the server's IP address. It should lead back to the same address, or receivers often treat mail from it as spam. We check the server that receives mail; the domain may send through another."],
+  "DKIM": ["Digitalni potpis kojim se dokazuje da je mail stvarno s ove domene i da nije mijenjan. Naziv potpisa nije javan, pa provjeravamo samo uobičajene.", "A digital signature proving that mail really comes from this domain and was not changed. Its name is not public, so we only try the common ones."],
+  "SPF DNS upiti": ["SPF smije tražiti najviše 10 DNS upita. Iznad toga prestaje raditi, pa i ispravan mail može biti odbijen.", "SPF may need at most 10 DNS lookups. Above that it stops working, and even genuine mail can be refused."],
+  "MTA-STS": ["Traži da se mail ovoj domeni šalje samo šifriranom vezom.", "Requires mail to this domain to be sent over an encrypted connection only."],
+  "TLS-RPT": ["Vlasnik dobiva izvještaje kad šifrirana veza za slanje maila ne uspije.", "The owner gets reports when an encrypted mail connection fails."],
+  "DANE (TLSA za mail server)": ["Preko DNS-a potvrđuje certifikat mail servera, pa se nitko ne može ubaciti u vezu. Radi samo uz DNSSEC.", "Confirms the mail server's certificate through DNS, so nobody can get in between. It works only with DNSSEC."],
+  "BIMI (logo u inboxu)": ["Prikazuje logo tvrtke uz mail u sandučićima koji to podržavaju. VMC je certifikat koji potvrđuje da je logo njihov.", "Shows the company's logo next to its mail in inboxes that support it. A VMC is a certificate proving that the logo is theirs."],
+
+  "Izdavatelj": ["Tvrtka koja je izdala certifikat. I besplatni certifikati (npr. Let's Encrypt) jednako dobro šifriraju vezu.", "The company that issued the certificate. Free certificates (such as Let's Encrypt) encrypt the connection just as well."],
+  "Vrijedi do": ["Nakon tog dana preglednici upozoravaju da stranica nije sigurna, osim ako se certifikat obnovi. Obnova je obično automatska.", "After this day browsers warn that the site is not safe, unless the certificate is renewed. Renewal is usually automatic."],
+  "Protokol": ["Verzija šifriranja. TLS 1.2 i 1.3 su sigurni, a starije verzije nisu.", "The version of the encryption. TLS 1.2 and 1.3 are safe; older versions are not."],
+  "Wildcard certifikat": ["Jedan certifikat koji pokriva sve poddomene.", "One certificate that covers all subdomains."],
+  "CT logovi": ["Javni popisi svih izdanih certifikata. Iz njih čitamo i poddomene. Ovdje piše koji smo izvor koristili.", "Public records of every certificate issued. We also read the subdomains from them. This shows which source we used."],
+
+  "moguće preuzimanje": ["Poddomena vodi na naziv koji više ne postoji. Ako ga netko drugi zauzme, može objavljivati pod ovom domenom. Zaključak je samo iz DNS-a, pa ga vlasnik treba provjeriti.", "The subdomain points to a name that no longer exists. If someone else claims it, they can publish under this domain. We conclude this from DNS alone, so the owner should verify it."],
+  "odredište ne postoji": ["Poddomena vodi na naziv kojeg više nema, pa ne radi. Vjerojatno je to zaostali DNS zapis koji se može obrisati.", "The subdomain points to a name that is gone, so it does not work. It is probably a leftover DNS record that can be deleted."],
+
+  "IP adresa": ["Brojčana adresa servera na kojem je stranica.", "The numeric address of the server the site is on."],
+  "Mreža": ["Tvrtka kojoj pripada server ili njegova internetska veza, obično hosting.", "The company that owns the server or its internet connection, usually a hosting provider."],
+  "ASN": ["Broj mreže kojoj adresa pripada.", "The number of the network the address belongs to."],
+  "Država": ["Država u kojoj je adresa registrirana. Sam server može biti i drugdje.", "The country the address is registered in. The server itself may be elsewhere."],
+  "CDN": ["Mreža posrednika koja ubrzava i štiti stranicu. Kad se koristi, pravi server se ne vidi.", "An intermediary network that speeds up and protects the site. When one is used, the real server is not visible."],
+  "Ruta (RPKI)": ["Potvrda da mreža smije objavljivati ovu adresu. Ako nije valjana, promet možda ide krivim putem.", "Confirms that the network may announce this address. If it is invalid, traffic may be going the wrong way."],
+  "Vrsta mreže (PeeringDB)": ["Čime se mreža bavi i na koliko je mjesta izravno povezana s drugima. CIX je hrvatsko čvorište.", "What the network does and in how many places it connects directly to others. CIX is the Croatian exchange."],
+  "Prijava zloupotrebe": ["Adresa na koju možete prijaviti spam, prijevaru ili napad s ovog servera.", "Where to report spam, fraud or attacks coming from this server."],
+  "Otvoreni portovi (Shodan)": ["Usluge servera dostupne s interneta. 80 i 443 su normalni za web. Crveno su označene one koje ne bi smjele biti javne, npr. udaljena radna površina.", "The server's services reachable from the internet. 80 and 443 are normal for a website. Red ones should not be public, such as remote desktop."],
+  "Poznate ranjivosti (CVE)": ["Javno poznati sigurnosni propusti u softveru servera. Procjena je po verziji softvera, pa su neki možda već zakrpani.", "Publicly known security flaws in the server's software. This is judged by software version, so some may already be patched."],
+  "Aktivno iskorištavane (CISA KEV)": ["Propusti za koje američka agencija CISA zna da ih napadači već koriste. Njih treba zakrpati prve.", "Flaws that the US agency CISA knows attackers already use. These should be patched first."],
+  "Drugih domena na istom IP-u": ["Koliko još stranica dijeli isti server. Velik broj je normalan za dijeljeni hosting.", "How many other sites share the same server. A large number is normal for shared hosting."],
+
+  "Dostupnost": ["Je li se stranica otvorila našem serveru. Neke stranice blokiraju automatske provjere, a u pregledniku rade.", "Whether the site opened for our server. Some sites block automated checks but work in a browser."],
+  "Detalji": ["Greška koju smo dobili pri otvaranju stranice.", "The error we got when opening the site."],
+  "Naslov": ["Naslov koji stranica prikazuje na kartici preglednika.", "The title the site shows in the browser tab."],
+  "Konačna adresa": ["Adresa na kojoj stranica završi nakon preusmjeravanja. Ako je to druga domena, provjerite je li očekivana.", "Where the site ends up after redirects. If it is another domain, check that you expected it."],
+  "Vrijeme odziva": ["Koliko je našem serveru trebalo da dobije odgovor. Ispod 500 ms je dobro.", "How long our server waited for an answer. Under 500 ms is good."],
+  "HTTPS preusmjeravanje": ["Prelazi li stranica sama na šifriranu vezu kad je netko otvori bez nje.", "Whether the site switches to an encrypted connection by itself when opened without one."],
+  "Sigurnosna zaglavlja": ["Upute koje stranica šalje pregledniku da oteža napade. Svaka ima svoje objašnjenje.", "Instructions the site sends to the browser to make attacks harder. Each has its own explanation."],
+  "Strict-Transport-Security": ["Preglednik ovu stranicu uvijek otvara šifrirano (HTTPS).", "The browser always opens this site encrypted (HTTPS)."],
+  "Content-Security-Policy": ["Određuje odakle stranica smije učitati skripte. Otežava ubacivanje tuđeg koda.", "Sets where the site may load scripts from. It makes injecting foreign code harder."],
+  "X-Frame-Options": ["Sprječava da netko stranicu ugradi u svoju i tako prevari posjetitelje da kliknu na nešto drugo.", "Stops others from embedding the site in theirs and tricking visitors into clicking something else."],
+  "X-Content-Type-Options": ["Preglednik ne pogađa vrstu datoteke, pa se npr. slika ne može pokrenuti kao program.", "The browser does not guess file types, so an image, for example, cannot run as a program."],
+  "Referrer-Policy": ["Ograničava što druge stranice saznaju o tome s koje stranice posjetitelj dolazi.", "Limits what other sites learn about the page a visitor comes from."],
+  "Permissions-Policy": ["Određuje smije li stranica tražiti kameru, mikrofon ili lokaciju.", "Sets whether the site may ask for the camera, microphone or location."],
+  "Tehnologije": ["Alati i servisi koje smo prepoznali u kodu stranice.", "Tools and services we recognised in the site's code."],
+  "Verzije": ["Verzije softvera koje smo uspjeli pročitati. Zastarjele češće imaju sigurnosne propuste.", "The software versions we could read. Outdated ones more often have security flaws."],
+
+  "HTTP/3 i ECH (HTTPS zapis)": ["HTTP/3 je brža veza, posebno na mobitelu. ECH od mreže skriva koju stranicu otvarate.", "HTTP/3 is a faster connection, especially on phones. ECH hides from the network which site you open."],
+  "HSTS preload": ["Popis ugrađen u preglednike. Stranice s popisa otvaraju se šifrirano već pri prvom posjetu.", "A list built into browsers. Sites on it open encrypted from the very first visit."],
+  "MDN HTTP Observatory": ["Mozillina neovisna ocjena sigurnosti stranice.", "Mozilla's independent security grade for the site."],
+  "security.txt": ["Datoteka s kontaktom za prijavu sigurnosnih propusta.", "A file saying whom to contact about security flaws."],
+  "Mobilne aplikacije (potvrđene)": ["Aplikacije za koje sama stranica potvrđuje da su njezine.", "Apps that the website itself confirms as its own."],
+  "Tranco rang (popularnost)": ["Mjesto na popisu milijun najposjećenijih stranica. Manji broj znači posjećeniju stranicu.", "The position among the million most visited sites. A lower number means a more visited site."],
+  "Zeleni hosting": ["Koristi li hosting obnovljive izvore energije, prema popisu Green Web Foundationa.", "Whether the host uses renewable energy, according to the Green Web Foundation."],
+  "Javna skeniranja i arhive": ["Druga mjesta na kojima možete pogledati stranicu bez otvaranja.", "Other places where you can look at the site without opening it."],
+
+  "Phishing Army (PhishTank, OpenPhish, CERT.PL…)": ["Stranice koje se lažno predstavljaju da bi ukrale lozinke ili podatke kartice.", "Sites that pretend to be someone else to steal passwords or card details."],
+  "Google Safe Browsing": ["Googleov popis opasnih stranica. Prema njemu upozoravaju Chrome, Firefox i Safari.", "Google's list of dangerous sites. Chrome, Firefox and Safari base their warnings on it."],
+  "URLhaus (malware)": ["Popis adresa s kojih se širi zlonamjerni softver.", "A list of addresses that spread malware."],
+  "Spamhaus": ["Domene i serveri poznati po slanju spama.", "Domains and servers known for sending spam."],
+  "Feodo Tracker (botnet C&C)": ["Serveri kojima kriminalci upravljaju zaraženim računalima.", "Servers criminals use to control infected computers."],
+  "Spamhaus DROP (otete mreže)": ["Cijele mreže koje su oteli ili vode kriminalci.", "Whole networks hijacked or run by criminals."],
 };
 // "1 upozorenje, 2 upozorenja, 5 upozorenja" / "1 warning, 2 warnings".
 const FORMS = { warn: [["upozorenje", "upozorenja", "upozorenja"], ["warning", "warnings"]], crit: [["kritičan", "kritična", "kritičnih"], ["critical", "critical"]],
@@ -291,7 +408,7 @@ function count(n, key) {
 }
 const t = (s) => (LANG === "en" && EN[s] !== undefined ? EN[s] : s);
 // Values that come from the data sources in Croatian.
-const VALUES = [[/^Vlastiti server \\(isti kao web\\)/, "Own server (same as the website)"], [/^Vlastiti server/, "Own server"], [/^nema MX zapisa$/, "no MX records"], [/ \\(prosljeđivanje\\)/, " (forwarding)"],
+const VALUES = [[/^Vlastiti server \\(isti kao web\\)/, "Own server (same as the website)"], [/^Vlastiti server/, "Own server"], [/^nema MX zapisa$/, "no MX records"], [/^ne prima mail$/, "accepts no mail"], [/ \\(prosljeđivanje\\)/, " (forwarding)"],
   [/^uključen$/, "enabled"], [/^zapis postoji, politika nedostupna$/, "record exists, policy unavailable"], [/^nepoznato$/, "unknown"],
   [/nema odgovora/g, "no response"], [/^dnevni limit izvora je potrošen$/, "the source's daily limit is used up"],
   [/^potreban besplatni ključ/, "needs a free key"], [/^isključeno: izvor je besplatan samo za nekomercijalnu upotrebu$/, "off: the source is free for non-commercial use only"], [/^nije dostupno u ovom okruženju$/, "not available in this environment"],
@@ -306,11 +423,13 @@ const date = (d) => d ? new Date(d).toLocaleDateString(LANG === "en" ? "en-GB" :
 const chips = (arr, bad) => arr && arr.length ? '<div class="chips">' + arr.map((x) => '<span class="chip' + (bad && bad(x) ? ' bad' : '') + '">' + esc(typeof x === "object" ? x.label : x) + '</span>').join("") + '</div>' : "–";
 // Long lists show the first few items; the rest open on tap.
 const chipsMore = (arr, n) => !arr || arr.length <= n ? chips(arr) : chips(arr.slice(0, n)) + '<details class="more"><summary>' + t("+ još ") + (arr.length - n) + '</summary>' + chips(arr.slice(n)) + '</details>';
-// [label, value, what the term means]. Rows without a value are named together under the table.
+// The question mark next to a term. Its text (HELP) shows on hover, keyboard focus or tap; see "Explanations" below.
+const qm = (key) => HELP[key] ? '<button type="button" class="q" data-q="' + esc(key) + '" aria-expanded="false" aria-label="' + t("Objašnjenje: ") + esc(t(key)) + '">?</button>' : '';
+// [Croatian label, value]. The label also finds the explanation. Rows without a value are named together under the table.
 const rows = (pairs) => {
   const all = pairs.filter((p) => p), has = all.filter(([, v]) => v != null && v !== "" && v !== "–"), none = all.filter((p) => !has.includes(p));
-  return (has.length ? '<table>' + has.map(([k, v, what]) => '<tr><th scope="row">' + k + (what ? '<span class="what">' + t(what) + '</span>' : '') + '</th><td>' + v + '</td></tr>').join("") + '</table>' : '') +
-    (none.length ? '<p class="disc">' + (has.length ? t("Nema podataka: ") + none.map((p) => p[0]).join(", ") + '.' : t("Nema podataka.")) + '</p>' : '');
+  return (has.length ? '<table>' + has.map(([k, v]) => '<tr><th scope="row">' + t(k) + qm(k) + '</th><td>' + v + '</td></tr>').join("") + '</table>' : '') +
+    (none.length ? '<p class="disc">' + (has.length ? t("Nema podataka: ") + none.map((p) => t(p[0])).join(", ") + '.' : t("Nema podataka.")) + '</p>' : '');
 };
 const LVL = { "kritično": [t("Kritično"), "kriticno"], upozorenje: [t("Upozorenje"), "upozorenje"], info: [t("Preporuka"), "info"], ok: [t("U redu"), "ok"] };
 const GRADE = { A: "#5cc895", B: "#9bd36a", C: "#e8c25a", D: "#f29a5f", F: "#f2735f" };
@@ -333,7 +452,7 @@ function render(j, pending = new Set()) {
   const s = j.sazetak, sig = j.sigurnost;
   if (s.registrirana === false) return '<div class="head"><div><div class="dom">' + esc(j.domain) + '</div><div class="say">' + t("Domena nije registrirana.") + '</div><div class="sub">' + t("Provjerite je li dobro upisana. Ako jest, domena je slobodna ili više ne postoji.") + '</div></div></div>';
   const id = j.web?.identity || {}, reg = j.registry || {}, dns = j.dns || {}, es = dns.email_security || {}, cert = j.cert || {}, web = j.web || {}, rep = j.reputation || {};
-  const ent = j.entity || {}, ex = j.extras || {};
+  const ent = j.entity || {}, ex = j.extras || {}, lc = reg.lifecycle || {}, ms = dns.mail_server || {};
   const crit = j.nalazi.filter((n) => n.razina === "kritično").length, warn = j.nalazi.filter((n) => n.razina === "upozorenje").length;
   const done = 5 - pending.size, recs = j.nalazi.filter((n) => n.razina === "info").length;
   const S = {}, sum = {};
@@ -349,11 +468,11 @@ function render(j, pending = new Set()) {
     : !sig.ocjena
     ? empty + '–</b></div><div class="txt"><div class="dom">' + esc(j.domain) + '</div><div class="say">' + t("Nema ocjene: nedostaju podaci (") + esc((sig.nedostaje || []).join(", ")) + ').</div><div class="sub">' + checked + '</div></div>' + copy
     : '<div class="badge" style="background:' + GRADE[sig.ocjena] + '22;color:' + GRADE[sig.ocjena] + ';border:1px solid ' + GRADE[sig.ocjena] + '"><b>' + sig.ocjena + '</b><small>' + sig.bodovi + '/100</small></div>' +
-      '<div class="txt"><div class="dom">' + esc(j.domain) + '</div><div class="say">' + verdict + '</div><div class="sub">' + checked + ' ' + t("Ocjena govori koliko je domena tehnički zaštićena, a ne je li vlasnik pouzdan.") + '</div></div>' + copy) + '</div>';
+      '<div class="txt"><div class="dom">' + esc(j.domain) + '</div><div class="say">' + verdict + qm("Ocjena") + '</div><div class="sub">' + checked + ' ' + t("Ocjena govori koliko je domena tehnički zaštićena, a ne je li vlasnik pouzdan.") + '</div></div>' + copy) + '</div>';
 
   // The three questions. "Not known" and "not checked" are answers too; they must not look like a clean result.
-  const card = (key, q, wait, v, sub, cls) => '<a href="#s-' + key + '" data-go="' + key + '"><div class="k">' + t(q) + '</div>' +
-    (wait ? '<div class="v" style="color:var(--mute)">' + t("Provjeravam…") + '</div>' : '<div class="v' + (cls ? ' ' + cls : '') + '">' + v + '</div><div class="s">' + sub + '</div>') + '</a>';
+  const card = (key, q, wait, v, sub, cls) => '<div class="card"><div class="k">' + t(q) + qm(q) + '</div>' +
+    '<a class="v' + (cls && !wait ? ' ' + cls : '') + '" href="#s-' + key + '" data-go="' + key + '"' + (wait ? ' style="color:var(--mute)">' + t("Provjeravam…") : '>' + v) + '</a>' + (wait ? '' : '<div class="s">' + sub + '</div>') + '</div>';
   const org = reg.registrant?.organization, listed = rep.listed_in || [], nLists = Object.values(rep.sources || {}).filter((x) => x?.checked).length;
   const suspect = rep.google_suspected?.length;
   const young = reg.created && Date.now() - new Date(reg.created) < 90 * 864e5;
@@ -370,8 +489,9 @@ function render(j, pending = new Set()) {
   const item = (n) => '<div class="f"><span class="lvl l-' + LVL[n.razina][1] + '">' + LVL[n.razina][0] + '</span><div class="body"><div class="area">' + esc(n.podrucje) + '</div>' + esc(n.tekst) + '</div>' +
     (AREA[n.podrucje] ? '<a class="go" href="#s-' + AREA[n.podrucje] + '" data-go="' + AREA[n.podrucje] + '">' + t("Pogledaj podatke") + '</a>' : '') + '</div>';
   const todo = j.nalazi.filter((n) => n.razina !== "ok"), fine = j.nalazi.filter((n) => n.razina === "ok");
-  h += '<h2>' + t("Što smo pronašli") + '</h2>' + (pending.size ? '<div class="wait"><span class="dot"></span>' + t("Nalazi se dopunjuju dok provjera traje.") + '</div>' : '') +
-    todo.map(item).join("") + (!todo.length && !pending.size ? '<p class="sm">' + t("Nema ničega što treba popraviti.") + '</p>' : '') +
+  const urgent = todo.filter((n) => n.razina !== "info"), tips = todo.filter((n) => n.razina === "info");
+  h += '<h2>' + t("Što smo pronašli") + qm("Što smo pronašli") + '</h2>' + (pending.size ? '<div class="wait"><span class="dot"></span>' + t("Nalazi se dopunjuju dok provjera traje.") + '</div>' : '') +
+    (urgent.length && tips.length > 2 ? urgent.map(item).join("") + fold("tips", "fold", count(tips.length, "rec"), tips.map(item).join("")) : todo.map(item).join("")) + (!todo.length && !pending.size ? '<p class="sm">' + t("Nema ničega što treba popraviti.") + '</p>' : '') +
     (fine.length ? fold("ok", "fold", count(fine.length, "fine"), fine.map(item).join("")) : '');
   if (!pending.size && sig?.ocjena) {
     const o = sig.odbitci, en = LANG === "en";
@@ -386,48 +506,52 @@ function render(j, pending = new Set()) {
     : "Nalazi i ocjena su automatski izračun iz javnih izvora u trenutku provjere. Nisu certifikat ni stručno mišljenje i mogu sadržavati pogreške. Nešto nije točno? Javite nam na <a href='mailto:__CONTACT_EMAIL__'>__CONTACT_EMAIL__</a>.") + '</p>';
 
   S.who = busy("server") ? null : rows([
-    [t("Tvrtka (sa stranice)"), esc(id.company_name)],
-    [t("OIB"), id.oib ? esc(id.oib) + ' · <a href="https://sudreg.pravosudje.hr/" target="_blank" rel="noopener">' + t("Sudski registar") + '</a>' : null],
-    [t("Adresa"), esc(id.address)],
-    ent.vies?.checked ? [t("EU VIES (PDV)"), ent.vies.valid ? '<span class="yes">' + t("aktivan PDV broj") + '</span> · ' + esc(ent.vies.vat_number) + (ent.vies.name ? '<br>' + esc(ent.vies.name) : '') + (ent.vies.address ? '<br><span class="sm">' + esc(ent.vies.address) + '</span>' : '')
-      : t("nije u EU sustavu PDV-a (česta pojava kod obrta i malih tvrtki)"), "EU popis aktivnih PDV brojeva."] : null,
-    ent.gleif ? [t("LEI (GLEIF)"), ext(ent.gleif.url, ent.gleif.lei) + ' · ' + esc(ent.gleif.legal_name) + (ent.gleif.bic ? ' · BIC ' + esc(ent.gleif.bic) : '') + ' · ' + esc(ent.gleif.entity_status), "Međunarodna oznaka pravne osobe."] : null,
-    ent.obrt_register_url ? [t("Obrtni registar"), ext(ent.obrt_register_url, t("pretraži obrt"))] : null,
-    [t("Banka"), id.banks?.length ? esc(id.banks.join(", ")) : null],
-    [t("Vlasnik (registar)"), reg.registrant?.organization ? esc(reg.registrant.organization) : reg.registrant?.hidden ? t("skriven (GDPR)") : "–"],
-    [t("Država vlasnika"), esc(reg.registrant?.country)],
-    [t("E-mail adrese"), id.contacts_hidden ? '<span style="color:var(--mute)">' + t("skriveno na zahtjev vlasnika domene") + '</span>' : chips(id.emails)],
-    [t("Telefoni"), id.contacts_hidden ? '<span style="color:var(--mute)">' + t("skriveno na zahtjev vlasnika domene") + '</span>' : chips(id.phones)],
-    [t("Društvene mreže"), id.contacts_hidden ? '<span style="color:var(--mute)">' + t("skriveno na zahtjev vlasnika domene") + '</span>' : id.socials?.length ? id.socials.map((x) => '<a href="' + esc(x.url) + '" target="_blank" rel="noopener nofollow">' + esc(x.network) + '</a>').join(" · ") : "–"],
+    ["Tvrtka (sa stranice)", esc(id.company_name)],
+    ["OIB", id.oib ? esc(id.oib) + ' · <a href="https://sudreg.pravosudje.hr/" target="_blank" rel="noopener">' + t("Sudski registar") + '</a>' : null],
+    ["Adresa", esc(id.address)],
+    ent.vies?.checked ? ["EU VIES (PDV)", ent.vies.valid ? '<span class="yes">' + t("aktivan PDV broj") + '</span> · ' + esc(ent.vies.vat_number) + (ent.vies.name ? '<br>' + esc(ent.vies.name) : '') + (ent.vies.address ? '<br><span class="sm">' + esc(ent.vies.address) + '</span>' : '')
+      : t("nije u EU sustavu PDV-a (česta pojava kod obrta i malih tvrtki)")] : null,
+    ent.gleif ? ["LEI (GLEIF)", ext(ent.gleif.url, ent.gleif.lei) + ' · ' + esc(ent.gleif.legal_name) + (ent.gleif.bic ? ' · BIC ' + esc(ent.gleif.bic) : '') + ' · ' + esc(ent.gleif.entity_status)] : null,
+    ent.obrt_register_url ? ["Obrtni registar", ext(ent.obrt_register_url, t("pretraži obrt"))] : null,
+    ["Banka", id.banks?.length ? esc(id.banks.join(", ")) : null],
+    ["Vlasnik (registar)", reg.registrant?.organization ? esc(reg.registrant.organization) : reg.registrant?.hidden ? t("skriven (GDPR)") : "–"],
+    ["Država vlasnika", esc(reg.registrant?.country)],
+    ["E-mail adrese", id.contacts_hidden ? '<span style="color:var(--mute)">' + t("skriveno na zahtjev vlasnika domene") + '</span>' : chips(id.emails)],
+    ["Telefoni", id.contacts_hidden ? '<span style="color:var(--mute)">' + t("skriveno na zahtjev vlasnika domene") + '</span>' : chips(id.phones)],
+    ["Društvene mreže", id.contacts_hidden ? '<span style="color:var(--mute)">' + t("skriveno na zahtjev vlasnika domene") + '</span>' : id.socials?.length ? id.socials.map((x) => '<a href="' + esc(x.url) + '" target="_blank" rel="noopener nofollow">' + esc(x.network) + '</a>').join(" · ") : "–"],
   ]);
 
   S.domain = busy("server", "dns") ? null : rows([
-    reg.domain && reg.domain !== j.domain ? [t("Registrirana domena"), esc(reg.domain)] : null,
-    reg.error ? [t("Registar"), t("nije provjereno")] : null,
-    [t("Registrar"), esc(reg.registrar)], [t("Registrirana"), date(reg.created)], [t("Istječe"), date(reg.expires)],
-    [t("Nameserveri"), chips(reg.nameservers?.length ? reg.nameservers : dns.ns), "Serveri koji upravljaju DNS-om domene."], [t("DNSSEC"), yn(dns.dnssec?.signed, t("uključen"), t("nije uključen")), "Štiti DNS odgovore od krivotvorenja."],
-    [t("CAA (tko smije izdati SSL)"), dns.caa?.present ? chips(dns.caa.allowed_issuers) : '<span class="no">' + t("nema") + '</span>'],
-    [t("Web arhiva"), j.history?.first_seen ? t("od ") + date(j.history.first_seen) + ' · <a href="' + esc(j.history.archive_url) + '" target="_blank" rel="noopener">Wayback Machine</a>' : j.history?.checked ? t("nema snimki") : t("nije provjereno")],
-    dns.dns_provider ? [t("DNS pružatelj"), esc(dns.dns_provider)] : null,
-    [t("Povezani servisi (verifikacije)"), chips(dns.verified_services)],
+    reg.domain && reg.domain !== j.domain ? ["Registrirana domena", esc(reg.domain)] : null,
+    reg.error ? ["Registar", t("nije provjereno")] : null,
+    ["Registrar", esc(reg.registrar)], ["Registrirana", date(reg.created)], ["Istječe", date(reg.expires)],
+    lc.transfer_locked != null ? ["Zaključana od prijenosa", yn(lc.transfer_locked) + (lc.registry_lock ? ' · ' + t("i na razini registra") : '')] : null,
+    lc.on_hold || lc.being_deleted || lc.pending_transfer ? ["Stanje domene", [lc.being_deleted && '<span class="no">' + t("u postupku brisanja") + '</span>', lc.on_hold && '<span class="no">' + t("zaustavljena (hold)") + '</span>', lc.pending_transfer && t("prijenos je u tijeku")].filter(Boolean).join(" · ")] : null,
+    ["Nameserveri", chips(reg.nameservers?.length ? reg.nameservers : dns.ns)], ["DNSSEC", yn(dns.dnssec?.signed, t("uključen"), t("nije uključen"))],
+    ["CAA (tko smije izdati SSL)", dns.caa?.present ? chips(dns.caa.allowed_issuers) : '<span class="no">' + t("nema") + '</span>'],
+    ["Web arhiva", j.history?.first_seen ? t("od ") + date(j.history.first_seen) + ' · <a href="' + esc(j.history.archive_url) + '" target="_blank" rel="noopener">Wayback Machine</a>' : j.history?.checked ? t("nema snimki") : t("nije provjereno")],
+    dns.dns_provider ? ["DNS pružatelj", esc(dns.dns_provider)] : null,
+    ["Povezani servisi (verifikacije)", chips(dns.verified_services)],
   ]);
 
   S.mail = busy("dns") ? null : rows([
-    [t("Pružatelj"), esc(tv(dns.email_provider))], [t("MX"), chips(dns.mx), "Serveri koji primaju mail."], [t("Smiju slati u ime domene (SPF)"), chips(dns.spf_senders)],
-    [t("SPF"), es.spf ? '<span class="mono">' + esc(es.spf) + '</span>' : '<span class="no">' + t("nema") + '</span>', "Popis servera koji smiju slati mail s ove domene."],
-    [t("DMARC"), es.dmarc ? '<span class="mono">' + esc(es.dmarc) + '</span>' : '<span class="no">' + t("nema") + '</span>', "Što primatelj treba učiniti s lažnim mailom s ove domene."],
-    [t("DKIM"), es.dkim_selectors_found?.length ? chips(es.dkim_selectors_found) : t("nije pronađen među uobičajenim nazivima"), "Digitalni potpis kojim se dokazuje da je mail stvarno s ove domene."],
-    [t("SPF DNS upiti"), es.spf_lookups != null ? (es.spf_permerror ? '<span class="no">' + es.spf_lookups + ' / 10</span>' : es.spf_lookups + ' / 10') : "–", "Uz više od 10 upita SPF prestaje raditi."],
-    [t("MTA-STS"), es.mta_sts ? esc(tv(es.mta_sts)) : t("nema"), "Traži šifriranu vezu pri slanju maila ovoj domeni."], [t("TLS-RPT"), yn(es.tls_rpt), "Izvještaji o neuspjelim šifriranim vezama."],
-    [t("DANE (TLSA za mail server)"), es.dane ? (es.dane.validated ? '<span class="yes">' + t("da") + '</span>' : es.dane.tlsa ? t("TLSA postoji, ali nije potvrđen DNSSEC-om") : t("nema")) : "–", "Potvrda certifikata mail servera preko DNS-a."],
-    [t("BIMI (logo u inboxu)"), es.bimi ? '<span class="yes">' + t("da") + '</span>' + (es.bimi_logo ? ' · ' + ext(es.bimi_logo, t("logo")) : '') + (es.bimi_vmc ? ' · ' + ext(es.bimi_vmc, t("VMC certifikat")) : '') : t("nema")],
+    ["Pružatelj", esc(tv(dns.email_provider))], ["MX", dns.null_mx ? t("izričito ne prima mail (null MX)") : chips(dns.mx)], ["Smiju slati u ime domene (SPF)", chips(dns.spf_senders)],
+    ["SPF", es.spf ? '<span class="mono">' + esc(es.spf) + '</span>' : '<span class="no">' + t("nema") + '</span>'],
+    ["DMARC", es.dmarc ? '<span class="mono">' + esc(es.dmarc) + '</span>' : '<span class="no">' + t("nema") + '</span>'],
+    es.dmarc_reports ? ["DMARC izvještaji", es.dmarc_reports.enabled ? '<span class="yes">' + t("da") + '</span> · ' + chips(es.dmarc_reports.to) : t("nema")] : null,
+    ms.ip ? ["Povratni DNS mail servera (PTR)", ms.ptr === null ? t("nije provjereno") : !ms.ptr ? '<span class="no">' + t("nema") + '</span> · <span class="mono">' + esc(ms.ip) + '</span>' : '<span class="mono">' + esc(ms.ptr) + '</span>' + (ms.confirmed === false ? ' · <span class="no">' + t("ne vodi natrag na ") + esc(ms.ip) + '</span>' : ms.confirmed ? ' · <span class="yes">' + t("potvrđen") + '</span>' : '')] : null,
+    ["DKIM", es.dkim_selectors_found?.length ? chips(es.dkim_selectors_found) : t("nije pronađen među uobičajenim nazivima")],
+    ["SPF DNS upiti", es.spf_lookups != null ? (es.spf_permerror ? '<span class="no">' + es.spf_lookups + ' / 10</span>' : es.spf_lookups + ' / 10') : "–"],
+    ["MTA-STS", es.mta_sts ? esc(tv(es.mta_sts)) : t("nema")], ["TLS-RPT", yn(es.tls_rpt)],
+    ["DANE (TLSA za mail server)", es.dane ? (es.dane.validated ? '<span class="yes">' + t("da") + '</span>' : es.dane.tlsa ? t("TLSA postoji, ali nije potvrđen DNSSEC-om") : t("nema")) : "–"],
+    ["BIMI (logo u inboxu)", es.bimi ? '<span class="yes">' + t("da") + '</span>' + (es.bimi_logo ? ' · ' + ext(es.bimi_logo, t("logo")) : '') + (es.bimi_vmc ? ' · ' + ext(es.bimi_vmc, t("VMC certifikat")) : '') : t("nema")],
   ]);
 
   const c = cert.current;
   S.cert = busy("cert") ? null : rows([
-    [t("Izdavatelj"), esc(c?.issuer)], [t("Vrijedi do"), c ? date(c.valid_to) + t(' (još ') + c.days_left + t(' dana)') : "–"],
-    [t("Protokol"), c?.protocol ? esc(c.protocol) : busy("server") ? t("provjeravam…") : "–"], [t("Wildcard certifikat"), yn(cert.wildcard), "Jedan certifikat za sve poddomene."],
-    [t("CT logovi"), cert.ct_source ? esc(cert.ct_source) : t("nedostupni"), "Javni popisi izdanih certifikata."],
+    ["Izdavatelj", esc(c?.issuer)], ["Vrijedi do", c ? date(c.valid_to) + t(' (još ') + c.days_left + t(' dana)') : "–"],
+    ["Protokol", c?.protocol ? esc(c.protocol) : busy("server") ? t("provjeravam…") : "–"], ["Wildcard certifikat", cert.wildcard == null ? "–" : t(cert.wildcard ? "da" : "ne")],
+    ["CT logovi", cert.ct_source ? esc(cert.ct_source) : t("nedostupni")],
   ]);
 
   // Subdomains: from CT logs, checked in DNS. Sensitive ones (dev, admin, remote access) are listed first.
@@ -435,51 +559,51 @@ function render(j, pending = new Set()) {
   const KIND = { dev: "razvoj/test", admin: "administracija", remote: "udaljeni pristup", mail: "E-mail" };
   const subRow = (s) => '<tr><td class="sn">' + (s.live ? '<a href="https://' + esc(s.name) + '" target="_blank" rel="noopener nofollow">' + esc(s.name) + '</a>' : esc(s.name)) + '</td><td>' +
     '<div class="chips">' + (s.kind ? '<span class="chip' + (s.kind !== "mail" && s.live ? ' bad' : '') + '">' + t(KIND[s.kind]) + '</span>' : '') +
-    (s.live === true ? '<span class="chip on">' + t("aktivna") + '</span>' : s.live === false ? '<span class="chip off">' + t("ne postoji u DNS-u") + '</span>' : '') + '</div>' +
-    (s.cname || s.ips?.length ? '<div class="sm mono">→ ' + esc(s.cname || s.ips.join(", ")) + '</div>' : '') +
+    (s.dangling ? '<span class="chip ' + (s.dangling.risk === "broken" ? "off" : "bad") + '">' + t(s.dangling.risk === "broken" ? "odredište ne postoji" : "moguće preuzimanje") + '</span>' + qm(s.dangling.risk === "broken" ? "odredište ne postoji" : "moguće preuzimanje") : s.live === true ? '<span class="chip on">' + t("aktivna") + '</span>' : s.live === false ? '<span class="chip off">' + t("ne postoji u DNS-u") + '</span>' : '') + '</div>' +
+    (s.cname || s.ips?.length ? '<div class="sm mono">→ ' + esc(s.dangling?.target || s.cname || s.ips.join(", ")) + '</div>' : '') +
     (s.cert_until ? '<div class="sm">' + t("certifikat do ") + date(s.cert_until) + '</div>' : '') + '</td></tr>';
   const SHOW = 15, list = sd.list || [];
   S.subs = busy("cert", "subs") ? null : (sd.error ? '<p class="sm">' + t("Poddomene nisu provjerene: ") + esc(tv(sd.error)) + '</p>'
     : !list.length ? '<p class="sm">' + t("Nema poddomena u CT logovima.") + '</p>'
     : '<p class="sm">' + count(sd.total, "sub") + t(" u CT logovima certifikata") + t(" · aktivno ") + sd.live_count + t(" od ") + sd.checked + t(" provjerenih") + '.' +
-      (list.some((s) => s.live && s.kind && s.kind !== "mail") ? ' ' + t("Crveno označene vode na razvoj, administraciju ili udaljeni pristup i vrijedi provjeriti jesu li zaštićene.") : '') + '</p>' +
+      (list.some((s) => s.live && s.kind && s.kind !== "mail") ? ' ' + t("Neke vode na razvoj, administraciju ili udaljeni pristup (označene crveno) i vrijedi provjeriti jesu li zaštićene.") : '') + '</p>' +
       '<table class="subs">' + list.slice(0, SHOW).map(subRow).join("") + '</table>' +
       (list.length > SHOW ? '<details class="more"><summary>' + t("+ još ") + (list.length - SHOW) + '</summary><table class="subs">' + list.slice(SHOW).map(subRow).join("") + '</table></details>' : ''));
 
   const hosts = (j.hosting || []).map((x) => rows([
-    [t("IP adresa"), '<span class="mono">' + esc(x.ip) + '</span>'], [t("Mreža"), esc(x.as_name || x.network_owner)], [t("ASN"), esc(x.asn), "Broj mreže kojoj adresa pripada."], [t("Država"), esc(x.country)],
-    [t("CDN"), x.cdn ? esc(x.cdn) + t(' (stvarni server je skriven)') : t("ne"), "Mreža posrednika koja ubrzava i štiti stranicu."],
-    x.prefix ? [t("Ruta (RPKI)"), '<span class="mono">' + esc(x.prefix) + '</span> · ' + (x.rpki === "valid" ? '<span class="yes">' + t("valjana") + '</span>' : x.rpki && x.rpki.startsWith("invalid") ? '<span class="no">' + t("nije valjana") + '</span>' : x.rpki ? t("bez ROA zapisa") : "–"), "Potvrda da mreža smije objavljivati ovu adresu."] : null,
-    x.peeringdb ? [t("Vrsta mreže (PeeringDB)"), esc(x.peeringdb.type || "–") + (x.peeringdb.traffic ? ' · ' + esc(x.peeringdb.traffic) : '') + ' · ' + x.peeringdb.ix_count + t(" internetskih čvorišta") + (x.peeringdb.cix ? ' · <span class="yes">CIX</span>' : '')] : null,
-    x.abuse_email ? [t("Prijava zloupotrebe"), '<span class="mono">' + esc(x.abuse_email) + '</span>'] : null,
-    !x.cdn && !x.shodan_checked ? [t("Otvoreni portovi (Shodan)"), '<span style="color:var(--mute)">' + (x.shodan_note ? esc(tv(x.shodan_note)) : t("nije provjereno (izvor nije dostupan ili ga blokira preglednik)")) + '</span>'] : null,
-    x.ports ? [t("Otvoreni portovi (Shodan)"), chips(x.ports.map((p) => ({ label: p.port + (p.service ? " " + p.service : ""), risky: p.risky })), (p) => p.risky)] : null,
-    x.known_cve_count != null ? [t("Poznate ranjivosti (CVE)"), x.known_cve_count ? '<span class="no">' + x.known_cve_count + '</span>' + (x.cves?.length ? '<br>' + chipsMore(x.cves, 6) : '') : '<span class="yes">0</span>', "Javno poznati sigurnosni propusti u softveru servera."] : null,
-    x.kev_cves?.length ? [t("Aktivno iskorištavane (CISA KEV)"), chips(x.kev_cves, () => true)] : null,
-    x.same_ip ? [t("Drugih domena na istom IP-u"), x.same_ip.count != null ? x.same_ip.count + (x.same_ip.domains?.length ? '<br>' + chipsMore(x.same_ip.domains, 10) : '') : esc(tv(x.same_ip.note) || "–")] : null,
+    ["IP adresa", '<span class="mono">' + esc(x.ip) + '</span>'], ["Mreža", esc(x.as_name || x.network_owner)], ["ASN", esc(x.asn)], ["Država", esc(x.country)],
+    ["CDN", x.cdn ? esc(x.cdn) + t(' (stvarni server je skriven)') : t("ne")],
+    x.prefix ? ["Ruta (RPKI)", '<span class="mono">' + esc(x.prefix) + '</span> · ' + (x.rpki === "valid" ? '<span class="yes">' + t("valjana") + '</span>' : x.rpki && x.rpki.startsWith("invalid") ? '<span class="no">' + t("nije valjana") + '</span>' : x.rpki ? t("bez ROA zapisa") : "–")] : null,
+    x.peeringdb ? ["Vrsta mreže (PeeringDB)", esc(x.peeringdb.type || "–") + (x.peeringdb.traffic ? ' · ' + esc(x.peeringdb.traffic) : '') + ' · ' + x.peeringdb.ix_count + t(" internetskih čvorišta") + (x.peeringdb.cix ? ' · <span class="yes">CIX</span>' : '')] : null,
+    x.abuse_email ? ["Prijava zloupotrebe", '<span class="mono">' + esc(x.abuse_email) + '</span>'] : null,
+    !x.cdn && !x.shodan_checked ? ["Otvoreni portovi (Shodan)", '<span style="color:var(--mute)">' + (x.shodan_note ? esc(tv(x.shodan_note)) : t("nije provjereno (izvor nije dostupan ili ga blokira preglednik)")) + '</span>'] : null,
+    x.ports ? ["Otvoreni portovi (Shodan)", chips(x.ports.map((p) => ({ label: p.port + (p.service ? " " + p.service : ""), risky: p.risky })), (p) => p.risky)] : null,
+    x.known_cve_count != null ? ["Poznate ranjivosti (CVE)", x.known_cve_count ? '<span class="no">' + x.known_cve_count + '</span>' + (x.cves?.length ? '<br>' + chipsMore(x.cves, 6) : '') : '<span class="yes">0</span>'] : null,
+    x.kev_cves?.length ? ["Aktivno iskorištavane (CISA KEV)", chips(x.kev_cves, () => true)] : null,
+    x.same_ip ? ["Drugih domena na istom IP-u", x.same_ip.count != null ? x.same_ip.count + (x.same_ip.domains?.length ? '<br>' + chipsMore(x.same_ip.domains, 10) : '') : esc(tv(x.same_ip.note) || "–")] : null,
   ]));
-  S.host = busy("hosting") ? null : (hosts[0] || rows([[t("IP adresa"), null]])) + (hosts.length > 1 ? '<details class="more"><summary>' + t("+ još ") + count(hosts.length - 1, "ips") + '</summary>' + hosts.slice(1).join('<div style="height:10px"></div>') + '</details>' : '');
+  S.host = busy("hosting") ? null : (hosts[0] || rows([["IP adresa", null]])) + (hosts.length > 1 ? '<details class="more"><summary>' + t("+ još ") + count(hosts.length - 1, "ips") + '</summary>' + hosts.slice(1).join('<div style="height:10px"></div>') + '</details>' : '');
 
   const sh = web.security_headers;
-  S.web = busy("server") ? null : web.reachable === false ? rows([[t("Dostupnost"), '<span class="no">' + t("stranica se nije otvorila s našeg servera") + '</span>'], [t("Detalji"), (web.errors || []).map((e) => esc(tv(e))).join("<br>") || "–"]]) : rows([
-    [t("Naslov"), esc(web.title)], [t("Konačna adresa"), esc(web.final_url)], [t("Vrijeme odziva"), web.response_ms ? web.response_ms + ' ms' : "–"],
-    [t("HTTPS preusmjeravanje"), yn(sh?.https_redirect)],
-    [t("Sigurnosna zaglavlja"), sh ? '<b>' + sh.grade + '</b> · ' + sh.checks.map((x) => (x.ok ? '<span class="yes">✓</span> ' : '<span class="no">✗</span> ') + esc(x.name)).join(" &nbsp; ") : "–", "Upute pregledniku koje otežavaju napade."],
-    [t("Tehnologije"), chips((web.technologies || []).map((t) => t.name))],
-    [t("Verzije"), (web.version_checks || []).length ? web.version_checks.map((v) => esc(v.software + " " + v.version + " · " + tv(v.status))).join("<br>") : "–"],
+  S.web = busy("server") ? null : web.reachable === false ? rows([["Dostupnost", '<span class="no">' + t("stranica se nije otvorila s našeg servera") + '</span>'], ["Detalji", (web.errors || []).map((e) => esc(tv(e))).join("<br>") || "–"]]) : rows([
+    ["Naslov", esc(web.title)], ["Konačna adresa", esc(web.final_url)], ["Vrijeme odziva", web.response_ms ? web.response_ms + ' ms' : "–"],
+    ["HTTPS preusmjeravanje", yn(sh?.https_redirect)],
+    ["Sigurnosna zaglavlja", sh ? '<b>' + t("Ocjena ") + sh.grade + '</b>' + sh.checks.map((x) => '<div class="hd">' + (x.ok ? '<span class="yes" role="img" aria-label="' + t("da") + '">✓</span> ' : '<span class="no" role="img" aria-label="' + t("ne") + '">✗</span> ') + esc(x.name) + qm(x.name) + '</div>').join("") : "–"],
+    ["Tehnologije", chips((web.technologies || []).map((t) => t.name))],
+    ["Verzije", (web.version_checks || []).length ? web.version_checks.map((v) => esc(v.software + " " + v.version + " · " + tv(v.status))).join("<br>") : "–"],
   ]);
 
   // Website standards, popularity, archives and green hosting (extras.js, on the server).
   const obs = ex.mdn_observatory, stxt = ex.security_txt, apps = ex.mobile_apps, hp = ex.hsts_preload;
   S.std = busy("server") ? null : rows([
-    [t("HTTP/3 i ECH (HTTPS zapis)"), dns.https_record ? yn(dns.https_record.http3, "HTTP/3", t("bez HTTP/3")) + ' · ' + yn(dns.https_record.ech, "ECH", t("bez ECH")) : "–", "Brža veza (HTTP/3) i skrivanje naziva stranice od mreže (ECH)."],
-    [t("HSTS preload"), hp ? (hp.status === "preloaded" ? '<span class="yes">' + t("na popisu preglednika") + '</span>' : hp.status === "pending" ? t("čeka uvrštenje") : t("nije na popisu")) : "–", "Preglednik stranicu uvijek otvara preko HTTPS-a."],
-    [t("MDN HTTP Observatory"), obs ? ext(obs.url, obs.grade + " (" + obs.score + ")") : "–", "Mozillina ocjena sigurnosti stranice."],
-    [t("security.txt"), stxt ? (stxt.present ? (stxt.valid ? '<span class="yes">' + t("valjan") + '</span>' : '<span class="no">' + t("istekao ili bez datuma isteka") + '</span>') + (stxt.contacts?.length ? ' · <span class="mono">' + esc(stxt.contacts[0]) + '</span>' : '') : t("nema")) : "–", "Kontakt za prijavu sigurnosnih propusta."],
-    [t("Mobilne aplikacije (potvrđene)"), apps && (apps.android.length || apps.ios.length) ? [apps.android.length ? "Android: " + esc(apps.android.join(", ")) : "", apps.ios.length ? "iOS: " + esc(apps.ios.join(", ")) : ""].filter(Boolean).join("<br>") : t("nema")],
-    [t("Tranco rang (popularnost)"), !ex.tranco ? t("nije provjereno") : ex.tranco.rank ? "#" + Number(ex.tranco.rank).toLocaleString(LANG === "en" ? "en-GB" : "hr-HR") : t("nije među milijun najposjećenijih"), "Manji broj znači posjećeniju stranicu."],
-    [t("Zeleni hosting"), ex.green_hosting ? yn(ex.green_hosting.green, t("da") + (ex.green_hosting.hosted_by ? " (" + esc(ex.green_hosting.hosted_by) + ")" : ""), t("nije potvrđen")) : "–"],
-    [t("Javna skeniranja i arhive"), [ext(ex.links?.urlscan, "urlscan.io"), ex.links?.haw ? ext(ex.links.haw, t("HAW (NSK) arhiva hrvatskog weba")) : ""].filter((x) => x && x !== "–").join(" · ") || "–"],
+    ["HTTP/3 i ECH (HTTPS zapis)", dns.https_record ? yn(dns.https_record.http3, "HTTP/3", t("bez HTTP/3")) + ' · ' + yn(dns.https_record.ech, "ECH", t("bez ECH")) : "–"],
+    ["HSTS preload", hp ? (hp.status === "preloaded" ? '<span class="yes">' + t("na popisu preglednika") + '</span>' : hp.status === "pending" ? t("čeka uvrštenje") : t("nije na popisu")) : "–"],
+    ["MDN HTTP Observatory", obs ? ext(obs.url, obs.grade + " (" + obs.score + ")") : "–"],
+    ["security.txt", stxt ? (stxt.present ? (stxt.valid ? '<span class="yes">' + t("valjan") + '</span>' : '<span class="no">' + t("istekao ili bez datuma isteka") + '</span>') + (stxt.contacts?.length ? ' · <span class="mono">' + esc(stxt.contacts[0]) + '</span>' : '') : t("nema")) : "–"],
+    ["Mobilne aplikacije (potvrđene)", apps && (apps.android.length || apps.ios.length) ? [apps.android.length ? "Android: " + esc(apps.android.join(", ")) : "", apps.ios.length ? "iOS: " + esc(apps.ios.join(", ")) : ""].filter(Boolean).join("<br>") : t("nema")],
+    ["Tranco rang (popularnost)", !ex.tranco ? t("nije provjereno") : ex.tranco.rank ? "#" + Number(ex.tranco.rank).toLocaleString(LANG === "en" ? "en-GB" : "hr-HR") : t("nije među milijun najposjećenijih")],
+    ["Zeleni hosting", ex.green_hosting ? yn(ex.green_hosting.green, t("da") + (ex.green_hosting.hosted_by ? " (" + esc(ex.green_hosting.hosted_by) + ")" : ""), t("nije potvrđen")) : "–"],
+    ["Javna skeniranja i arhive", [ext(ex.links?.urlscan, "urlscan.io"), ex.links?.haw ? ext(ex.links.haw, t("HAW (NSK) arhiva hrvatskog weba")) : ""].filter((x) => x && x !== "–").join(" · ") || "–"],
   ]);
 
   const src = rep.sources || {};
@@ -491,9 +615,9 @@ function render(j, pending = new Set()) {
     + '<a href="' + esc(g.advisory?.malware_info) + '" target="_blank" rel="noopener">' + t("o malwareu") + '</a></span>';
   const st = (x) => !x ? "–" : !x.checked ? '<span style="color:var(--mute)">' + esc(tv(x.note || x.error) || t("nije provjereno")) + '</span>' : (x.listed || x.domain_listed) ? '<span class="no">' + t("NA LISTI") + '</span>' : '<span class="yes">' + t("čisto") + '</span>';
   S.lists = busy("server") ? null : rows([
-    [t("Phishing Army (PhishTank, OpenPhish, CERT.PL…)"), st(src.phishing_army)], [t("Google Safe Browsing"), src.google_safe_browsing?.listed ? gsbWarn(src.google_safe_browsing) : st(src.google_safe_browsing)],
-    [t("URLhaus (malware)"), st(src.urlhaus)], [t("Spamhaus"), st(src.spamhaus)],
-    [t("Feodo Tracker (botnet C&C)"), st(src.feodo_tracker)], [t("Spamhaus DROP (otete mreže)"), st(src.spamhaus_drop)],
+    ["Phishing Army (PhishTank, OpenPhish, CERT.PL…)", st(src.phishing_army)], ["Google Safe Browsing", src.google_safe_browsing?.listed ? gsbWarn(src.google_safe_browsing) : st(src.google_safe_browsing)],
+    ["URLhaus (malware)", st(src.urlhaus)], ["Spamhaus", st(src.spamhaus)],
+    ["Feodo Tracker (botnet C&C)", st(src.feodo_tracker)], ["Spamhaus DROP (otete mreže)", st(src.spamhaus_drop)],
   ]);
 
 
@@ -513,7 +637,8 @@ function render(j, pending = new Set()) {
     if (S[key] == null) { h += '<div class="sec" id="s-' + key + '"><div class="row"><h3>' + t(title) + '</h3><span class="sum">' + t("Provjeravam…") + '</span><span class="dot"></span></div></div>'; continue; }
     const mine = j.nalazi.filter((n) => AREA[n.podrucje] === key), k = mine.filter((n) => n.razina === "kritično").length, w = mine.filter((n) => n.razina === "upozorenje").length;
     h += fold(key, "sec", '<h3>' + t(title) + '</h3><span class="sum">' + esc(sum[key]) + '</span>' +
-      (k ? '<span class="lvl l-kriticno">' + count(k, "crit") + '</span>' : '') + (w ? '<span class="lvl l-upozorenje">' + count(w, "warn") + '</span>' : ''), '<div class="in">' + S[key] + '</div>');
+      (k ? '<span class="lvl l-kriticno">' + count(k, "crit") + '</span>' : '') + (w ? '<span class="lvl l-upozorenje">' + count(w, "warn") + '</span>' : '') + (!k && !w && mine.some((n) => n.razina === "ok") ? '<span class="lvl l-ok">' + LVL.ok[0] + '</span>' : ''),
+      '<div class="in"><p class="sm">' + INTRO[key][LANG === "en" ? 1 : 0] + '</p>' + S[key] + '</div>');
   }
   if (!pending.size) h += '<details><summary>' + t("Svi podaci (JSON)") + '</summary><pre>' + esc(JSON.stringify(j, null, 2)) + '</pre></details>';
   return h;
@@ -565,6 +690,55 @@ out.addEventListener("click", async (e) => {
   if (el.tagName === "DETAILS") { el.open = true; el.querySelector("summary").focus({ preventScroll: true }); }
   el.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
 });
+// Explanations: one bubble (#tip) for all question marks. The mouse opens it on hover and it stays while the
+// pointer is on it; the keyboard on focus; a tap or click pins it. Escape, a click elsewhere or scrolling closes it.
+const tip = document.getElementById("tip");
+let tipFor = null, tipPinned = false, tipTimer = 0;
+function hideTip() {
+  clearTimeout(tipTimer);
+  if (tipFor) { tipFor.setAttribute("aria-expanded", "false"); tipFor.removeAttribute("aria-describedby"); }
+  tipFor = null; tipPinned = false; tip.hidden = true;
+}
+function showTip(el, pin = false) {
+  clearTimeout(tipTimer);
+  if (tipFor !== el) hideTip();
+  tipFor = el; tipPinned = tipPinned || pin;
+  tip.textContent = HELP[el.dataset.q][LANG === "en" ? 1 : 0];
+  tip.hidden = false;
+  el.setAttribute("aria-expanded", "true"); el.setAttribute("aria-describedby", "tip");
+  const r = el.getBoundingClientRect(), w = tip.offsetWidth, hgt = tip.offsetHeight, vw = document.documentElement.clientWidth;
+  tip.style.left = Math.max(12, Math.min(r.left + r.width / 2 - w / 2, vw - w - 12)) + "px";
+  tip.style.top = (r.top - hgt - 10 >= 8 ? r.top - hgt - 10 : r.bottom + 10) + "px";
+}
+const mark = (e) => (e.target.closest ? e.target.closest(".q") : null);
+document.addEventListener("pointerover", (e) => {
+  if (e.pointerType !== "mouse") return;
+  const el = mark(e);
+  if (el) { if (!tipPinned || el === tipFor) showTip(el); }
+  else if (e.target.closest("#tip")) clearTimeout(tipTimer);
+  else if (tipFor && !tipPinned) { clearTimeout(tipTimer); tipTimer = setTimeout(hideTip, 200); }
+});
+document.addEventListener("focusin", (e) => { const el = mark(e); if (el && el.matches(":focus-visible")) showTip(el); });
+document.addEventListener("focusout", (e) => { if (mark(e) && mark(e) === tipFor && e.target.isConnected) hideTip(); });
+document.addEventListener("click", (e) => {
+  const el = mark(e);
+  if (el) { if (el === tipFor && tipPinned) hideTip(); else showTip(el, true); }
+  else if (!e.target.closest("#tip")) hideTip();
+});
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") hideTip(); });
+addEventListener("scroll", () => { if (tipFor) hideTip(); }, { passive: true });
+addEventListener("resize", hideTip);
+// The report is redrawn as data arrives: an open explanation moves to the new copy of its question mark.
+function keepTip(draw) {
+  const key = tipFor?.dataset.q, pin = tipPinned, focused = document.activeElement === tipFor;
+  const at = key ? [...out.querySelectorAll(".q")].filter((x) => x.dataset.q === key).indexOf(tipFor) : -1;
+  if (key) hideTip();
+  draw();
+  const el = key && [...out.querySelectorAll(".q")].filter((x) => x.dataset.q === key)[at];
+  if (!el || !el.getClientRects().length) return;
+  if (focused) el.focus({ preventScroll: true });
+  showTip(el, pin);
+}
 // "toggle" does not bubble, so it is caught on the way down.
 out.addEventListener("toggle", (e) => {
   const key = e.target.dataset?.key;
@@ -628,7 +802,7 @@ f.addEventListener("submit", (e) => {
   const show = () => {
     if (me !== run) return;
     const j = assemble(domain, parts, started, LANG);
-    out.innerHTML = render(j, j.sazetak.registrirana === false ? new Set() : pending);
+    keepTip(() => { out.innerHTML = render(j, j.sazetak.registrirana === false ? new Set() : pending); });
     if (!pending.size || j.sazetak.registrirana === false) {
       b.disabled = false; b.textContent = t("Provjeri");
       say(j.sazetak.registrirana === false ? t("Domena nije registrirana.") : j.sigurnost.ocjena ? t("Provjera je gotova. Ocjena: ") + j.sigurnost.ocjena : t("Provjera je gotova."));
@@ -683,10 +857,10 @@ f.addEventListener("submit", (e) => {
 const STATIC_EN = [
   ['<html lang="hr">', '<html lang="en">'],
   ["<title>Tko stoji iza domene? Besplatna provjera domene</title>", "<title>Who is behind a domain? Free domain check</title>"],
-  ['<link rel="canonical" href="__ORIGIN__/?lang=hr">', '<link rel="canonical" href="__ORIGIN__/?lang=en">'],
+  ['<link rel="canonical" href="__ORIGIN__/?lang=hr">', '<link rel="canonical" href="__ORIGIN__/">'],
   ['<meta property="og:title" content="Tko stoji iza domene?">', '<meta property="og:title" content="Who is behind a domain?">'],
   ['content="Besplatan alat otvorenog koda: vlasnik, hosting, e-mail, SSL i sigurnost domene."', 'content="Free open-source tool: a domain\'s owner, hosting, email, SSL and security."'],
-  ['<meta property="og:url" content="__ORIGIN__/?lang=hr">', '<meta property="og:url" content="__ORIGIN__/?lang=en">'],
+  ['<meta property="og:url" content="__ORIGIN__/?lang=hr">', '<meta property="og:url" content="__ORIGIN__/">'],
   ['aria-label="Domena"', 'aria-label="Domain"'],
   ['content="Besplatna provjera domene: vlasnik, OIB, hosting, e-mail, SSL, sigurnost i crne liste."',
     'content="Free domain check: owner, company, hosting, email, SSL, security and blocklists."'],
@@ -715,7 +889,7 @@ const NOTE = {
 export function pageFor(lang, siteKey = "", { browserChecks = false, noncommercial = false } = {}) {
   const en = lang === "en";
   const note = NOTE[lang] + NOTE[lang + (browserChecks ? "_browser" : "_server")] +
-    (en ? ' <a href="' + OPERATOR.privacy_en + '" target="_blank" rel="noopener">Privacy</a> · <a href="/terms?lang=en">Terms of use</a>'
+    (en ? ' <a href="' + OPERATOR.privacy_en + '" target="_blank" rel="noopener">Privacy</a> · <a href="/terms">Terms of use</a>'
       : ' <a href="' + OPERATOR.privacy_hr + '" target="_blank" rel="noopener">Privatnost</a> · <a href="/uvjeti">Uvjeti korištenja</a>');
   let html = PAGE.replace("__TURNSTILE_SITEKEY__", siteKey).replace('"__LANG__"', JSON.stringify(lang))
     .replace('"__BROWSER_CHECKS__"', JSON.stringify(Boolean(browserChecks)))

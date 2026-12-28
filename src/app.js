@@ -149,7 +149,7 @@ const STATIC = {
   "/favicon.ico": icon,
   "/robots.txt": (o) => ({ type: "text/plain; charset=utf-8", body: `User-agent: *\nDisallow: /api\n\nSitemap: ${o}/sitemap.xml\n` }),
   "/sitemap.xml": (o) => ({ type: "application/xml; charset=utf-8", body: '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
-    + ["/?lang=hr", "/?lang=en", "/uvjeti", "/terms"].map((p) => `<url><loc>${o}${p}</loc></url>`).join("") + "</urlset>\n" }),
+    + ["/", "/?lang=hr", "/uvjeti", "/terms"].map((p) => `<url><loc>${o}${p}</loc></url>`).join("") + "</urlset>\n" }),
 };
 
 const ROUTES = {

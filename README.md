@@ -3,17 +3,18 @@
 Enter a domain and the tool checks public sources and returns a structured report: a summary, a security grade from A to F,
 findings ranked by severity, and all the raw data as JSON and as a web page. It runs at [domene.gintech.hr](https://domene.gintech.hr).
 
-The current version is 1.3.1. [CHANGELOG.md](CHANGELOG.md) lists the changes.
+The current version is 1.4.0. [CHANGELOG.md](CHANGELOG.md) lists the changes.
 
 ## What it checks
 
 | Area | Data | Source |
 |---|---|---|
-| Domain | registrar, dates, owner (if public), DNSSEC | RDAP (IANA bootstrap, plus the official servers of .rs, .de, .ch and .li); WHOIS for .hr (whois.dns.hr) |
+| Domain | registrar, dates, owner (if public), transfer lock, hold and deletion status, DNSSEC | RDAP (IANA bootstrap, plus the official servers of .rs, .de, .ch and .li); WHOIS for .hr (whois.dns.hr) |
 | Who is behind it | company name, OIB (validated by its check digit), address, emails, phones, social profiles | home page + contact/imprint/about pages, JSON-LD |
 | Official records | active EU VAT number with the registered name and address (legal entities only), LEI and BIC, link to the register of sole traders | EU VIES, GLEIF |
-| Email | provider, SPF with its DNS-lookup count (max 10), DMARC, DKIM, MTA-STS, TLS-RPT, BIMI logo and VMC, DANE for the main mail server, who may send on the domain's behalf | DNS |
+| Email | provider, SPF with its DNS-lookup count (max 10), DMARC, DKIM, MTA-STS, TLS-RPT, BIMI logo and VMC, DANE and reverse DNS (PTR) for the main mail server, null MX, who receives the DMARC reports, who may send on the domain's behalf | DNS |
 | DNS | name servers, CAA, DNSSEC, HTTPS record (HTTP/3, ECH), service verifications (Google, Meta, Microsoft…) | DNS over HTTPS |
+| Subdomains | which names from the CT logs still exist, and CNAMEs whose target is gone (possible takeover) | CT logs, DNS |
 | SSL | issuer, expiry, protocol, wildcard, every subdomain in the CT logs | live TLS connection (Node), Certspotter, crt.sh when Certspotter is unavailable |
 | Server | ASN, network owner, country, CDN, route origin (RPKI), abuse contact, network type and exchanges (CIX first), IPv4 and IPv6; open ports, known CVEs and those exploited in the wild, other domains on the same IP | Team Cymru, RIR RDAP, RIPEstat, PeeringDB, CISA KEV; Shodan InternetDB and HackerTarget only with `NONCOMMERCIAL_SOURCES` |
 | Website | technologies (CMS, analytics, chat, payments, cookies…), outdated WordPress/PHP/jQuery, security headers, HTTPS redirect | the site itself, api.wordpress.org, endoflife.date |

@@ -58,6 +58,23 @@ function parseWhois(text) {
   };
 }
 
+// What the registry's status codes mean for the owner. RDAP writes "client transfer prohibited", WHOIS
+// "clientTransferProhibited". transfer_locked is null where nothing can be concluded: no codes at all, or a
+// country registry (.de, .hr…), which protects transfers with an auth code instead of this lock.
+export function domainStatus(domain, status) {
+  const codes = (status || []).map((s) => String(s).toLowerCase().replace(/[^a-z]/g, ""));
+  if (!codes.length) return null;
+  const has = (...names) => names.some((n) => codes.includes(n));
+  const locked = has("clienttransferprohibited", "servertransferprohibited", "transferprohibited");
+  return {
+    transfer_locked: locked || (domain.split(".").pop().length > 2 ? false : null),
+    registry_lock: ["transfer", "update", "delete"].every((x) => has(`server${x}prohibited`)),
+    on_hold: has("clienthold", "serverhold"),
+    being_deleted: has("redemptionperiod", "pendingdelete"),
+    pending_transfer: has("pendingtransfer"),
+  };
+}
+
 async function whoisServerFor(tld, whois) {
   if (WHOIS_SERVERS[tld]) return WHOIS_SERVERS[tld];
   const iana = await whois("whois.iana.org", tld);
@@ -87,9 +104,9 @@ export async function registryReport(domain, opts) {
   const out = await oneDomain(root, opts);
   if (out.registered === false && root !== domain) {
     const full = await oneDomain(domain, opts).catch(() => null);
-    if (full && !full.error && full.registered !== false) return { domain, ...full };
+    if (full && !full.error && full.registered !== false) return { domain, ...full, lifecycle: domainStatus(domain, full.status) };
   }
-  return { domain: root, ...out };
+  return { domain: root, ...out, ...(out.status ? { lifecycle: domainStatus(root, out.status) } : {}) };
 }
 
 async function oneDomain(domain, { whois }) {

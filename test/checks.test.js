@@ -7,8 +7,9 @@ import { once } from "node:events";
 import { setTargetTransport, makeDns, registrableDomain } from "../src/lib.js";
 import { webReport } from "../src/web.js";
 import { assemble } from "../src/report.js";
-import { registryReport } from "../src/registry.js";
+import { registryReport, domainStatus } from "../src/registry.js";
 import { dnsReport } from "../src/dnsinfo.js";
+import { subdomainReport } from "../src/subdomains.js";
 import { extrasReport } from "../src/extras.js";
 
 const realFetch = globalThis.fetch;
@@ -116,6 +117,68 @@ test("a subdomain inherits DMARC, DNSSEC and CAA from its registered domain", as
 test("a failed DMARC lookup is an error, not a missing record", async () => {
   doh({ "_dmarc.example.com TXT": "fail" });
   await assert.rejects(dnsReport("example.com", makeDns("https://doh.example/")));
+});
+
+test("domain status: lock, hold and deletion in RDAP and WHOIS spelling; no guess for country registries", () => {
+  const rdap = domainStatus("a.com", ["client transfer prohibited", "server transfer prohibited", "server update prohibited", "server delete prohibited"]);
+  assert.ok(rdap.transfer_locked && rdap.registry_lock && !rdap.on_hold);
+  assert.equal(domainStatus("a.com", ["clientTransferProhibited"]).registry_lock, false);
+  assert.equal(domainStatus("a.com", ["active"]).transfer_locked, false);
+  assert.equal(domainStatus("a.de", ["active"]).transfer_locked, null);
+  assert.equal(domainStatus("a.com", []), null);
+  const bad = assemble("a.com", { registry: { lifecycle: domainStatus("a.com", ["clientHold", "pending delete"]) } });
+  assert.equal(levels(bad).filter((l) => l === "kritično").length, 2);
+});
+
+// DNS answers by "name type": a list of records [type, data], or "NX" with the records found before the dead end.
+const zone = (records) => { globalThis.fetch = async (url) => {
+  const q = new URL(url).searchParams, r = records[`${q.get("name")} ${q.get("type")}`];
+  if (r === "fail") throw new Error("timeout");
+  return Response.json({ Status: !r || r.nx ? 3 : 0, Answer: (r?.nx || r || []).map(([type, data]) => ({ type, data })) });
+}; };
+const dnsOf = (records) => { zone(records); return dnsReport("a.com", makeDns("https://doh.example/")); };
+
+test("null MX means that the domain accepts no mail", async () => {
+  const d = await dnsOf({ "a.com MX": [[15, "0 ."]], "a.com TXT": [[16, '"v=spf1 -all"']] });
+  assert.equal(d.null_mx, true);
+  assert.deepEqual(d.mx, []);
+  assert.equal(d.mail_server, null);
+  assert.equal(d.email_provider, "ne prima mail");
+  assert.ok(assemble("a.com", { dns: d }).nalazi.some((n) => n.razina === "ok" && /null MX/.test(n.tekst)));
+  assert.equal((await dnsOf({})).null_mx, false);
+});
+
+test("mail server PTR: confirmed, missing, not leading back, and unknown when the lookup fails", async () => {
+  const base = { "a.com MX": [[15, "10 mx.b.net."]], "mx.b.net A": [[1, "192.0.2.5"]] }, ptr = "5.2.0.192.in-addr.arpa PTR";
+  const run = async (extra) => { const d = await dnsOf({ ...base, ...extra }); return { ...d.mail_server, found: assemble("a.com", { dns: d }).nalazi.filter((n) => /PTR|Povratni DNS/.test(n.tekst)).map((n) => n.razina) }; };
+  const good = await run({ [ptr]: [[12, "mx.b.net."]] });
+  assert.deepEqual([good.ptr, good.confirmed, good.found], ["mx.b.net", true, []]);
+  assert.deepEqual((await run({})).found, ["upozorenje"]);
+  const wrong = await run({ [ptr]: [[12, "other.net."]], "other.net A": [[1, "192.0.2.9"]] });
+  assert.deepEqual([wrong.confirmed, wrong.found], [false, ["info"]]);
+  assert.deepEqual((await run({ [ptr]: "fail" })).found, []);
+  assert.deepEqual((await run({ [ptr]: [[12, "other.net."]], "other.net A": "fail" })).found, []);
+});
+
+test("DMARC reports: only the receiving domains are returned", async () => {
+  const rec = async (txt) => (await dnsOf({ "_dmarc.a.com TXT": [[16, `"${txt}"`]] })).email_security.dmarc_reports;
+  assert.deepEqual(await rec("v=DMARC1; p=reject; rua=mailto:ana@a.com!10m, mailto:x@Reports.example"), { enabled: true, to: ["a.com", "reports.example"] });
+  assert.deepEqual(await rec("v=DMARC1; p=reject; ruf=mailto:x@a.com"), { enabled: false, to: [] });
+  assert.equal((await dnsOf({})).email_security.dmarc_reports, null);
+});
+
+test("dangling subdomains: cloud name, unregistered domain and plain broken; an IPv6-only target is fine", async () => {
+  zone({ "app.a.com A": { nx: [[5, "gone.azurewebsites.net."]] }, "old.a.com A": { nx: [[5, "x.dead.example."]] }, "b.a.com A": { nx: [[5, "x.alive.net."]] }, "alive.net NS": [[2, "ns.alive.net."]],
+    "own.a.com A": { nx: [[5, "c.a.com."]] }, "six.a.com A": [[5, "v6.alive.net."]], "ok.a.com A": [[5, "h.alive.net."], [1, "192.0.2.1"]] });
+  const names = ["ok", "six", "own", "b", "old", "app", "none"].map((n) => n + ".a.com");
+  const r = await subdomainReport("a.com", { subdomains: names }, makeDns("https://doh.example/"));
+  const by = Object.fromEntries(r.list.map((s) => [s.name.split(".")[0], s]));
+  assert.deepEqual(["app", "old", "b", "own"].map((n) => by[n].dangling.risk), ["claimable", "domain", "broken", "broken"]);
+  assert.deepEqual(["app", "six", "ok", "none"].map((n) => by[n].live), [false, true, true, false]);
+  assert.ok(!by.six.dangling && !by.none.dangling);
+  assert.equal(r.dangling_count, 4);
+  assert.ok(r.list.slice(0, 4).every((s) => s.dangling));
+  assert.deepEqual(assemble("a.com", { subs: r }).nalazi.filter((n) => /odredište/.test(n.tekst)).map((n) => n.razina), ["upozorenje", "info"]);
 });
 
 test("Tranco: no answer differs from unranked", async () => {

@@ -1,5 +1,5 @@
 // DNS: records, providers, e-mail security (SPF with its DNS-lookup count, DMARC, DKIM, MTA-STS, TLS-RPT,
-// BIMI, DANE for the main mail server), HTTPS record (HTTP/3, ECH), DNSSEC and CAA.
+// BIMI, DANE and reverse DNS for the main mail server), HTTPS record (HTTP/3, ECH), DNSSEC and CAA.
 import { unquote, fetchTarget, readTextCapped, uniq, registrableDomain, IN_BROWSER } from "./lib.js";
 
 const PROVIDERS = {
@@ -48,6 +48,28 @@ async function spfLookups(record, dns, seen = new Set(), budget = { left: 25 }) 
   return n;
 }
 
+// Reverse DNS of the main mail server: its IP should have a name (PTR) that leads back to the same IP.
+// ptr is null when the lookup failed, "" when there is no record.
+async function mailPtr(mx, ips, dns) {
+  const ip = ips[0];
+  if (!ip) return null;
+  const j = await dns.full(ip.split(".").reverse().join(".") + ".in-addr.arpa", "PTR").catch(() => null);
+  if (!j || (j.Status !== undefined && j.Status !== 0 && j.Status !== 3)) return { mx, ip, ptr: null, confirmed: null };
+  const names = (j.Answer || []).filter((x) => x.type === 12).map((x) => x.data.replace(/\.$/, "").toLowerCase()).slice(0, 3);
+  if (!names.length) return { mx, ip, ptr: "", confirmed: false };
+  const back = await Promise.all(names.map((n) => dns.full(n, "A").catch(() => null)));
+  const hit = back.findIndex((b) => (b?.Answer || []).some((x) => x.type === 1 && x.data === ip));
+  return { mx, ip, ptr: names[Math.max(hit, 0)], confirmed: hit >= 0 ? true : back.some((b) => !b) ? null : false };
+}
+
+// Who receives the DMARC reports (rua=mailto:…). Only the domains are returned, not the addresses.
+function dmarcReports(rec) {
+  if (!rec) return null;
+  const list = (rec.match(/;\s*rua\s*=\s*([^;]+)/i) || [])[1] || "";
+  const to = uniq([...list.matchAll(/mailto:[^@,\s]+@([a-z0-9.-]+)/gi)].map((m) => m[1].toLowerCase()));
+  return { enabled: to.length > 0, to };
+}
+
 // HTTPS record (RFC 9460): "1 . alpn=h3,h2 ech=…". AliasMode (priority 0) carries no parameters.
 function httpsRecord(rows) {
   const rec = rows.find((r) => !/^0\s/.test(r));
@@ -72,6 +94,8 @@ export async function dnsReport(domain, dns) {
   }))).filter(Boolean);
 
   const mxHosts = mx.map((m) => m.split(" ").pop().replace(/\.$/, "").toLowerCase()).filter(Boolean);
+  // Null MX (RFC 7505): the only record is "0 .", which says that the domain accepts no mail.
+  const nullMx = mx.length === 1 && /^0+\s+\.$/.test(mx[0].trim());
   const nsHosts = ns.map((n) => n.replace(/\.$/, "").toLowerCase());
   const txts = txt.map(unquote);
   const spf = txts.find((t) => t.startsWith("v=spf1")) || null;
@@ -113,12 +137,13 @@ export async function dnsReport(domain, dns) {
     [/zoho/, "Zoho"], [/mailgun/, "Mailgun"], [/sendgrid/, "SendGrid"], [/mailchimp|mcsv\.net|mandrillapp/, "Mailchimp"],
     [/amazonses/, "Amazon SES"], [/hubspot/, "HubSpot"], [/purelymail/, "Purelymail"], [/brevo|sendinblue/, "Brevo"], [/resend/, "Resend"]];
   const spfSenders = uniq((spf?.match(/include:(\S+)/g) || []).map((i) => SPF_SENDERS.find(([re]) => re.test(i))?.[1]));
-  let emailProvider = mxHosts.length ? providerFor(PROVIDERS.mail, mxHosts) : "nema MX zapisa";
+  const mxIps = mxHosts[0] ? await dns.q(mxHosts[0], "A") : [];
+  const mailServer = mxHosts[0] ? await mailPtr(mxHosts[0], mxIps, dns) : null;
+  let emailProvider = mxHosts.length ? providerFor(PROVIDERS.mail, mxHosts) : nullMx ? "ne prima mail" : "nema MX zapisa";
   if (!emailProvider) {
     // Not a known provider: say where the mail actually goes instead of "unknown".
     const mx0 = mxHosts[0];
     const own = mx0 === domain || mx0.endsWith("." + domain);
-    const mxIps = own ? await dns.q(mx0, "A") : [];
     if (own && mxIps.some((ip) => a.includes(ip))) emailProvider = "Vlastiti server (isti kao web)";
     else if (own) emailProvider = `Vlastiti server (${mx0})`;
     else emailProvider = mx0.split(".").slice(-2).join(".");
@@ -127,13 +152,13 @@ export async function dnsReport(domain, dns) {
 
   return {
     a, aaaa, ns: nsHosts, mx: mxHosts, spf_senders: spfSenders, www_cname: wwwCname.map((c) => c.replace(/\.$/, "")),
-    ipv6: aaaa.length > 0,
+    ipv6: aaaa.length > 0, null_mx: nullMx, mail_server: mailServer,
     dns_provider: providerFor(PROVIDERS.dns, nsHosts),
     email_provider: emailProvider,
     email_security: {
       ocjena,
       spf, spf_all: spfAll,
-      dmarc: dmarcRec, dmarc_policy: dmarcPolicy,
+      dmarc: dmarcRec, dmarc_policy: dmarcPolicy, dmarc_reports: dmarcReports(dmarcRec),
       dkim_selectors_found: dkimHits,
       mta_sts: mtaStsMode,
       tls_rpt: tlsRpt.some((t) => /v=TLSRPTv1/i.test(unquote(t))),

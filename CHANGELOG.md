@@ -8,6 +8,23 @@ release, and fixes, wording and style changes are a patch.
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-28
+
+### Added
+- Domain lock: whether the domain is locked against transfer, and whether it is on hold, being deleted or moving to another registrar.
+- Subdomains whose CNAME leads to a name that no longer exists, with a warning when someone else may be able to claim it (Azure, AWS Elastic Beanstalk, or an unregistered domain). Services that answer for every name, such as GitHub Pages, Shopify and Heroku, cannot be checked through DNS.
+- Reverse DNS (PTR) of the main mail server, and whether it leads back to the same address.
+- Domains that explicitly accept no mail (null MX) are recognised.
+- DMARC reports: whether the owner receives them, and at which domains.
+- A question mark next to every item, with an explanation on hover, keyboard focus or tap.
+
+### Changed
+- Each section starts with one line on what it answers, and shows "OK" when its checks passed.
+- Recommendations are folded when there are warnings to deal with first.
+- Security headers are listed one per line, each with its own explanation.
+- A subdomain whose target does not exist no longer counts as live.
+- The English page's canonical address is `/` instead of `/?lang=en`, also in the language links and the sitemap, to match the address Google indexes. English pages link to `/terms` without `?lang=en`.
+
 ## [1.3.1] - 2026-12-26
 
 ### Fixed
@@ -127,7 +144,8 @@ The first numbered release and the first one published as open source.
 ### Versioning
 - The version appears in the page footer, in the `x-tool-version` response header, as `tool_version` in `/api` and in `node cli.js --version`.
 
-[Unreleased]: https://github.com/reactst/domene/compare/v1.3.1...HEAD
+[Unreleased]: https://github.com/reactst/domene/compare/v1.4.0...HEAD
+[1.4.0]: https://github.com/reactst/domene/compare/v1.3.1...v1.4.0
 [1.3.1]: https://github.com/reactst/domene/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/reactst/domene/compare/v1.2.1...v1.3.0
 [1.2.1]: https://github.com/reactst/domene/compare/v1.2.0...v1.2.1

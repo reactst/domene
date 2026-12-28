@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { createApp, memoryLimiter, memoryCache } from "../src/app.js";
 import { pageFor } from "../src/page.js";
@@ -12,11 +13,16 @@ test("robots, sitemap, icon and page metadata use the site's own address", async
   assert.match(await (await get("/robots.txt")).text(), /Sitemap: https:\/\/tool\.example\/sitemap\.xml/);
   assert.match(await (await get("/sitemap.xml")).text(), /<loc>https:\/\/tool\.example\/\?lang=hr<\/loc>/);
   assert.equal((await get("/favicon.ico")).headers.get("content-type"), "image/svg+xml");
-  for (const [path, canonical] of [["/?lang=hr", "/?lang=hr"], ["/?lang=en", "/?lang=en"], ["/terms", "/terms"], ["/uvjeti", "/uvjeti"]]) {
+  for (const [path, canonical] of [["/?lang=hr", "/?lang=hr"], ["/?lang=en", "/"], ["/", "/"], ["/terms", "/terms"], ["/uvjeti", "/uvjeti"]]) {
     const html = await (await get(path)).text();
     assert.ok(html.includes(`rel="canonical" href="https://tool.example${canonical}"`), path);
     assert.ok(!html.includes("__ORIGIN__"), path);
   }
+  // English is at the plain address everywhere: Google ignored /?lang=en as the canonical.
+  assert.match(await (await get("/sitemap.xml")).text(), /<loc>https:\/\/tool\.example\/<\/loc>/);
+  const en = await (await get("/?lang=en")).text();
+  assert.ok(en.includes('hreflang="en" href="https://tool.example/"') && en.includes('og:url" content="https://tool.example/"'));
+  assert.ok(!en.includes("/terms?lang=en"));
 });
 
 test("no advertising; the page says what is kept; the field has a label", () => {
@@ -37,6 +43,19 @@ test("the page script parses, keeps the form on the page, and has English for it
   // Texts with Croatian letters; the rest are mostly names that are the same in both languages.
   const missing = [...js.matchAll(/\bt\("([^"]*[čćžšđ][^"]*)"/gi)].map((m) => m[1]).filter((k) => !en.includes(JSON.stringify(k) + ":"));
   assert.deepEqual(missing, []);
+});
+
+test("every label in the report has an explanation in both languages, and an English name", () => {
+  const js = pageFor("en").match(/<script type="module">([\s\S]*?)<\/script>/)[1];
+  const part = (from, to) => js.slice(js.indexOf(from), js.indexOf(to, js.indexOf(from)));
+  const { HELP, INTRO, TITLES, EN } = new Function(part("const EN = {", "// \"1 upozorenje") + part("const TITLES = ", "const AREA") + "return { HELP, INTRO, TITLES, EN };")();
+  const labels = [...part("S.who = busy", "// The main fact").matchAll(/\["([^"]+)", /g)].map((m) => m[1]);
+  const headers = [...readFileSync(new URL("../src/web.js", import.meta.url), "utf8").matchAll(/^    \["([A-Z][\w-]+)", \d+, /gm)].map((m) => m[1]);
+  assert.ok(labels.length > 55 && headers.length === 6);
+  assert.deepEqual([...labels, ...headers].filter((l) => !HELP[l]), []);
+  assert.deepEqual(labels.filter((l) => /[čćžšđ]/i.test(l) && !EN[l]), []);
+  assert.deepEqual(Object.keys(INTRO), Object.keys(TITLES));
+  for (const [k, v] of [...Object.entries(HELP), ...Object.entries(INTRO)]) assert.ok(v.length === 2 && v.every((x) => x.length > 15) && v[0] !== v[1], k);
 });
 
 test("the API stays closed without a key or ticket", async () => {

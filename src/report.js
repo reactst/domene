@@ -56,6 +56,12 @@ export function findings(r, lang = "hr") {
   const exp = daysUntil(reg?.expires);
   if (exp !== null && exp < 30) add("upozorenje", "Domena", `Domena istječe za ${exp} dana.`, `The domain expires in ${exp} days.`);
 
+  const lc = reg?.lifecycle;
+  if (lc?.being_deleted) add("kritično", "Domena", "Domena je u postupku brisanja (istekla je i nije obnovljena). Nakon brisanja može je registrirati bilo tko.", "The domain is being deleted (it expired and was not renewed). Once it is deleted, anyone can register it.");
+  if (lc?.on_hold) add("kritično", "Domena", "Domena je zaustavljena kod registra (hold) i zato ne radi. Razlog može biti neplaćanje, nepotvrđeni podaci ili zloupotreba.", "The registry has put the domain on hold, so it does not work. The reason can be non-payment, unconfirmed details or abuse.");
+  if (lc?.transfer_locked === true) add("ok", "Domena", "Domena je zaključana protiv neovlaštenog prijenosa.", "The domain is locked against unauthorised transfer.");
+  else if (lc?.transfer_locked === false) add("info", "Domena", "Domena nije zaključana protiv prijenosa. Zaključavanje se obično besplatno uključuje kod registrara.", "The domain is not locked against transfer. The lock can usually be turned on for free at the registrar.");
+
   // Certificate
   const c = cert?.current;
   // No certificate data is a finding only when the site itself did not open over https; otherwise the CT logs
@@ -76,6 +82,13 @@ export function findings(r, lang = "hr") {
     add("upozorenje", "Poddomene", `Javno su vidljive poddomene za razvoj, administraciju ili udaljeni pristup: ${names}. Provjerite jesu li zaštićene i trebaju li biti dostupne s interneta.`,
       `Subdomains for development, administration or remote access are publicly visible: ${names}. Check that they are protected and need to be reachable from the internet.`);
   }
+
+  // Subdomains whose CNAME leads nowhere. DNS cannot prove that a takeover is possible, so the text says "may".
+  const dang = (r.subdomains?.list || []).filter((s) => s.dangling), open = dang.filter((s) => s.dangling.risk !== "broken"), broken = dang.filter((s) => s.dangling.risk === "broken");
+  const show = (l) => l.slice(0, 5).map((s) => `${s.name} → ${s.dangling.target}`).join(", ") + (l.length > 5 ? (en ? ` and ${l.length - 5} more` : ` i još ${l.length - 5}`) : "");
+  if (open.length) add("upozorenje", "Poddomene", `Moguće preuzimanje poddomene: odredište više ne postoji, pa bi ga mogao zauzeti netko drugi i objavljivati pod ovom domenom (${show(open)}). Obrišite te DNS zapise ako ih ne koristite.`,
+    `Possible subdomain takeover: the target no longer exists, so someone else may be able to claim it and publish under this domain (${show(open)}). Delete these DNS records if you do not use them.`);
+  if (broken.length) add("info", "Poddomene", `Poddomene vode na odredište koje ne postoji (${show(broken)}). Vjerojatno su to zaostali DNS zapisi.`, `Some subdomains point to a target that does not exist (${show(broken)}). These are probably leftover DNS records.`);
 
   // Web
   if (web && web.reachable === false && reg?.registered !== false) add("info", "Web",
@@ -112,11 +125,17 @@ export function findings(r, lang = "hr") {
     if (!es.dmarc) add("upozorenje", "E-mail", "Nema DMARC zapisa: lažni mailovi u ime domene neće biti odbijeni.", "No DMARC record: forged mail in the domain's name will not be rejected.");
     else if (es.dmarc_policy === "none") add("upozorenje", "E-mail", "DMARC samo prati (p=none) i ne blokira lažne mailove.", "DMARC only monitors (p=none) and does not block forged mail.");
     else add("ok", "E-mail", `DMARC je postavljen na p=${es.dmarc_policy}.`, `DMARC is set to p=${es.dmarc_policy}.`);
+    if (es.dmarc && es.dmarc_reports?.enabled === false) add("info", "E-mail", "DMARC nema adresu za izvještaje (rua), pa vlasnik ne saznaje tko šalje lažne mailove u ime domene.", "DMARC has no reporting address (rua), so the owner does not find out who sends forged mail in the domain's name.");
+    const ms = dns.mail_server;
+    if (ms?.ptr === "") add("upozorenje", "E-mail", `IP adresa mail servera ${ms.mx} (${ms.ip}) nema povratni DNS zapis (PTR). Ako se s nje i šalje mail, primatelji ga često odbijaju ili stavljaju u spam.`, `The IP address of the mail server ${ms.mx} (${ms.ip}) has no reverse DNS record (PTR). If mail is also sent from it, receivers often reject it or mark it as spam.`);
+    else if (ms?.ptr && ms.confirmed === false) add("info", "E-mail", `Povratni DNS mail servera (${ms.ptr}) ne vodi natrag na istu adresu (${ms.ip}). Ako se s nje i šalje mail, može završiti u spamu.`, `The mail server's reverse DNS name (${ms.ptr}) does not lead back to the same address (${ms.ip}). If mail is also sent from it, it may end up in spam.`);
     if (es.spf_all === "+") add("upozorenje", "E-mail", "SPF završava s +all i dopušta slanje s bilo kojeg servera.", "SPF ends with +all and allows sending from any server.");
     if (es.spf_permerror) add("upozorenje", "E-mail", `SPF traži ${es.spf_lookups} DNS upita, a dopušteno je najviše 10 (RFC 7208). Primatelji ga mogu smatrati neispravnim i odbiti mail.`,
       `SPF needs ${es.spf_lookups} DNS lookups, and at most 10 are allowed (RFC 7208). Receivers may treat it as broken and reject the mail.`);
     if (es.dane?.validated) add("ok", "E-mail", `Mail server ${es.dane.mx} ima DANE (TLSA zapis potvrđen DNSSEC-om).`, `The mail server ${es.dane.mx} has DANE (a TLSA record validated by DNSSEC).`);
     if (!es.dkim_selectors_found.length) add("info", "E-mail", "DKIM potpis nije pronađen među uobičajenim nazivima (možda koristi drugi naziv).", "No DKIM signature was found under the common selector names (it may use another name).");
+  } else if (es && dns.null_mx && es.spf) {
+    add("ok", "E-mail", "Domena izričito ne prima mail (null MX).", "The domain explicitly accepts no mail (null MX).");
   } else if (es && !dns.mx?.length && !es.spf) {
     add("info", "E-mail", "Domena ne prima mail. Preporuka je SPF \"v=spf1 -all\" da se spriječi lažno slanje.", "The domain does not receive mail. An SPF record \"v=spf1 -all\" is recommended to stop forged sending.");
   }
@@ -148,6 +167,9 @@ export function findings(r, lang = "hr") {
 
 // Severity of each finding type was set with Jev (2026-12-16); low-confidence cases decided by hand:
 // website unreachable and tracking without consent stay info (our detection can't tell for sure).
+// 2026-12-26: a mail server without PTR is a warning (Jev 0.76). Decided by hand: on hold and being deleted are
+// critical, a possible subdomain takeover is a warning (DNS alone can't prove it), and no transfer lock, a broken
+// CNAME, a PTR that does not lead back and DMARC without rua are recommendations.
 // Grade rules:
 //  - start at 100;
 //  - critical (an active danger: blocklist, no / expired / untrusted certificate, open RDP/SMB): -30 each, and the grade is at most D (two or more: F);

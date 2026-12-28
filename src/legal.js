@@ -20,14 +20,13 @@ export const FOOTER_CSS = `
 
 export function footerHtml(lang) {
   const en = lang === "en";
-  const q = en ? "?lang=en" : "";
   // The business details themselves are on gintech.hr; the Electronic Commerce Act (Art. 6) only needs
   // them to be easy to reach from here, which the link does.
   return `<footer>
   <div>${en ? "Free open-source tool" : "Besplatan alat otvorenog koda"} · <a href="${OPERATOR.source_url}" target="_blank" rel="noopener">${en ? "source code on GitHub" : "izvorni kod na GitHubu"}</a> · v${VERSION}</div>
   <nav>
     <a href="${en ? OPERATOR.privacy_en : OPERATOR.privacy_hr}" target="_blank" rel="noopener">${en ? "Privacy" : "Privatnost"}</a>
-    <a href="${en ? "/terms" : "/uvjeti"}${q}">${en ? "Terms of use" : "Uvjeti korištenja"}</a>
+    <a href="${en ? "/terms" : "/uvjeti"}">${en ? "Terms of use" : "Uvjeti korištenja"}</a>
     <a href="${OPERATOR.details_url}" target="_blank" rel="noopener">${en ? "Business details" : "Podaci o obrtu"}</a>
     <span>${en ? "Corrections, objections and removal of data:" : "Ispravci, prigovori i uklanjanje podataka:"} ${mail}</span>
   </nav>

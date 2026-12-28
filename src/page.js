@@ -131,7 +131,36 @@ export const PAGE = `<!DOCTYPE html>
   details.more summary{font-size:13px}
   .disc{color:var(--mute);font-size:13px;margin:10px 2px 0}__FOOTER_CSS__
   details.more[open] summary{margin-bottom:6px}
+  /* SPF and DMARC generator, inside the e-mail section. */
+  .acts{display:flex;flex-direction:column;align-items:stretch;gap:8px;align-self:flex-start}
+  .fix{flex:none;padding:7px 14px;border-radius:8px;font-size:14px}
+  #gen{margin-top:22px;padding-top:18px;border-top:1px solid var(--line);overflow-wrap:anywhere}
+  #gen :is(h4,h5){margin:0 0 8px;font-size:17px}#gen h5{margin:26px 0 8px;font-size:16px}
+  #gen :is(h4,h5):focus-visible{outline:2px solid var(--g);outline-offset:4px;border-radius:4px}
+  #gen button.go2{padding:12px 20px}
+  #gen fieldset{border:0;padding:0;margin:18px 0 0;min-width:0}
+  #gen legend{padding:0;font-weight:600}
+  #gen label.o{display:flex;gap:10px;align-items:flex-start;padding:9px 0;cursor:pointer}
+  #gen label.o input{flex:none;width:20px;height:20px;margin:2px 0 0;padding:0;accent-color:var(--g)}
+  #gen label.o .sm{display:block;margin:0}
+  #gen label.l{display:block;margin:14px 0 6px;font-size:14px;color:#cfd5d1}
+  #gen .add{display:flex;flex-direction:row;gap:8px;max-width:560px}
+  #gen .add :is(input,select){flex:1;min-width:0;padding:11px 14px;font-size:16px}
+  #gen select{background:var(--card);border:1px solid var(--line);border-radius:12px;color:#fff;font-family:inherit}
+  #gen :is(select,label.o input):focus-visible{outline:2px solid var(--g);outline-offset:2px}
+  #gen .add button{flex:none;padding:11px 16px;font-size:14px}
+  #gen .res{margin-top:14px;padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:#0a0d0b}
+  #gen dl{margin:0;display:grid;grid-template-columns:150px 1fr;gap:8px 14px;font-size:15px}
+  #gen dt{color:#cfd5d1;font-size:14px}#gen dd{margin:0;min-width:0}
+  #gen .rec{display:block;padding:10px 12px;border:1px solid #24533d;border-radius:8px;background:#0f1a14;font-size:14px;margin-bottom:8px}
+  #gen .old{display:block;font-size:14px}
+  #gen ul{margin:12px 0 0;padding-left:20px;font-size:15px}#gen li{margin:4px 0}
+  #gen .warn{margin:12px 0 0;padding:10px 12px;border-radius:8px;background:#4a3a12;color:#ffe08a;font-size:15px}
+  #gen .bad{color:var(--c);margin:8px 0 0;font-size:15px}
+  .po{display:none}
   @media(max-width:600px){
+    #gen dl{grid-template-columns:1fr;gap:2px}#gen dd{margin-bottom:10px}#gen dd:last-child{margin-bottom:0}
+    .acts{flex:1 0 100%}
     main{padding:28px 16px 56px}
     h1{font-size:38px}
     .logo img{height:30px}
@@ -169,6 +198,30 @@ export const PAGE = `<!DOCTYPE html>
     table.subs td.sn{width:auto;font-size:14px;letter-spacing:0}
     .note{font-size:12px}
   }
+  /* "Save as PDF": the browser's print window, on white, with every section open (see printReady) and no controls. */
+  @media print{
+    :root{--g:#0a6b3d;--c:#a92314;--y:#7a5600;--bg:#fff;--card:#fff;--line:#c9cfcb;--mute:#4d5651}
+    @page{margin:14mm}
+    body{background:none;min-height:0;color:#111;font-size:12px}
+    main{max-width:none;padding:0!important}
+    form,button,.lang,.q,.go,.lead,.learn,.hint,.note,#ts,#tip,#gen,.json,.dot,.wait,.sec>summary::after,footer nav{display:none!important}
+    footer{max-width:none;padding:10px 0 0}
+    .logo{display:inline-block;padding:8px 12px;border-radius:8px;background:#0b0e0c;print-color-adjust:exact;-webkit-print-color-adjust:exact}.logo img{height:26px}
+    .po{display:block;color:var(--mute);margin:6px 0 0}
+    body.has h1{color:#111;font-size:17px;margin:14px 0 8px}
+    h2{font-size:16px;margin:20px 0 8px;break-after:avoid}
+    .head,.f,.ask .card,tr,.chip{break-inside:avoid}
+    .head{flex-wrap:nowrap;padding:14px;margin-top:10px}.badge{width:76px;height:76px;color:#111!important}.badge b{font-size:36px}
+    .ask{grid-template-columns:repeat(3,1fr)}
+    .ask a.v,.sec>summary,.sec .sum,table.subs td.sn,.chip,td:first-child,th,pre{color:#111}
+    .chip,.chip.on,.chip.off{background:none;border-color:#9aa39e;color:#111}.chip.bad{border-color:var(--c);color:var(--c)}
+    .lvl{border:1px solid currentColor;background:none!important}
+    .l-kriticno{color:#a92314}.l-upozorenje{color:#7a5600}.l-info{color:#1d4f86}.l-ok{color:#0a6b3d}
+    .sec{border-radius:8px}.sec>summary{padding:8px 12px;break-after:avoid;border-bottom:1px solid var(--line)}.sec>.in{padding:8px 12px}
+    td,th{padding:5px 8px;font-size:12px}.f{padding:7px 10px;margin-bottom:5px}
+    details.more>summary,.fold>summary{color:#111;list-style:none}
+    a,footer a{color:inherit}
+  }
 </style>
 </head>
 <body>
@@ -193,8 +246,11 @@ __FOOTER__
 <script type="module">
 // The server part (/api/server) and the CORS part (/api/cors, or this browser when BROWSER_CHECKS is on)
 // load in parallel. Each section appears as soon as its data arrives.
-import { corsParts, dnsParts } from "/m/parts.js";
+import { corsParts, dnsParts, CLOUDFLARE_DOH } from "/m/parts.js";
 import { assemble, normalizeDomain } from "/m/report.js";
+import { makeDns } from "/m/lib.js";
+import { mailRecords, spfCheck, cachedDns } from "/m/dnsinfo.js";
+import { SERVICES, spfTerms, detectServices, parseSource, buildSpf, buildDmarc } from "/m/mailfix.js";
 
 // Language: Croatian for visitors from Croatia, Bosnia and Herzegovina, Montenegro and Serbia (or with
 // one of those browser languages), English for everyone else. The server decides and fills this in.
@@ -278,6 +334,68 @@ const EN = {
   "udaljeni pristup": "remote access", "aktivna": "live", "ne postoji u DNS-u": "not in DNS", "certifikat do ": "certificate until ",
   " u CT logovima certifikata": " in certificate CT logs", " · aktivno ": " · live: ", " od ": " of ", " provjerenih": " checked",
   "Nema poddomena u CT logovima.": "No subdomains in the CT logs.", "Poddomene nisu provjerene: ": "Subdomains were not checked: ",
+  "Spremi kao PDF": "Save as PDF",
+  "Izvještaj o domeni ": "Domain report ",
+  "provjera domene": "domain check",
+  "Popravi": "Fix",
+  "Popravi SPF": "Fix SPF",
+  "Popravi DMARC": "Fix DMARC",
+  "Izrada SPF i DMARC zapisa": "Create SPF and DMARC records",
+  "Ako zapisi nedostaju ili su slabi, ovdje možete složiti ispravne i kopirati ih.": "If the records are missing or weak, you can put together correct ones here and copy them.",
+  "Izradi zapise": "Create the records",
+  "Čitam trenutačne zapise…": "Reading the current records…",
+  "DNS zapisi se ne mogu pročitati iz ovog preglednika, a bez njih prijedlog ne bi bio pouzdan.": "The DNS records cannot be read from this browser, and a suggestion without them would not be reliable.",
+  "Pokušaj ponovno": "Try again",
+  "Krećemo od zapisa koje domena već ima. Ništa se ne sprema, a novi zapis sami unosite kod svog DNS pružatelja.": "We start from the records the domain already has. Nothing is stored, and you add the new record yourself at your DNS provider.",
+  "Šalje li ova domena mail?": "Does this domain send mail?",
+  "Da, ili ne znam": "Yes, or I do not know",
+  "Ne, nikad ne šalje mail": "No, it never sends mail",
+  "Potvrđujem: ni domena ni njezine poddomene ne šalju mail, ni s weba, ni račune, ni newslettere.": "I confirm: neither the domain nor its subdomains send mail, not from the website, not invoices, not newsletters.",
+  "Domena ima MX zapise, dakle prima mail. I odgovor na primljeni mail računa se kao slanje.": "The domain has MX records, so it receives mail. Replying to that mail counts as sending too.",
+  "Potvrdite gore da domena ne šalje mail pa će se prikazati zapisi.": "Confirm above that the domain sends no mail, and the records will appear.",
+  "Koji servisi šalju mail u ime domene?": "Which services send mail for the domain?",
+  "Popis je samo polazište, jer provjera ne može pronaći sve. Sjetite se web obrazaca, newslettera, računa i pisača.": "The list is only a starting point, because the check cannot find everything. Think of website forms, newsletters, invoices and printers.",
+  "Nijedan servis nije pronađen.": "No service was found.",
+  "već je u SPF zapisu": "already in the SPF record",
+  "pronađeno provjerom, označite ako šalje mail": "found by the check, tick it if it sends mail",
+  "iza „all”, zato sada ne vrijedi": "after \\"all\\", so it does not count now",
+  "obično ne mora biti u SPF-u ove domene": "usually not needed in this domain's SPF",
+  "dodali ste sami": "added by you",
+  "Mail serveri domene (MX)": "The domain's mail servers (MX)",
+  "Dodaj servis": "Add a service",
+  "Odaberite servis": "Choose a service",
+  "Dodaj": "Add",
+  "IP adresa servera ili vrijednost iz uputa servisa": "Server IP address or the value from the service's instructions",
+  "npr. 185.62.73.10 ili include:spf.servis.com": "e.g. 185.62.73.10 or include:spf.service.com",
+  "Popis je potpun: nijedan drugi servis ne šalje mail u ime ove domene.": "The list is complete: no other service sends mail for this domain.",
+  "Potvrdite da je popis potpun pa će se prikazati SPF zapis. Mail iz servisa koji nedostaje mogao bi završiti u neželjenoj pošti.": "Confirm that the list is complete, and the SPF record will appear. Mail from a missing service could end up in spam.",
+  "Dodano: ": "Added: ",
+  "Već je na popisu.": "Already in the list.",
+  "Prijedlog je ažuriran.": "The suggestion is updated.",
+  "Put do zaštite: none → quarantine → reject. Prije svakog koraka barem mjesec dana čitajte izvještaje i provjerite prolaze li svi Vaši servisi.": "The path to protection: none → quarantine → reject. Before each step, read the reports for at least a month and check that all your services pass.",
+  "Adresa za DMARC izvještaje": "Address for DMARC reports",
+  "Bit će javno vidljiva u DNS-u, zato je bolji poseban sandučić nego osobna adresa. Ovaj alat je ne šalje i ne sprema.": "It will be publicly visible in DNS, so a separate mailbox is better than a personal address. This tool does not send or store it.",
+  "npr. dmarc@primjer.hr": "e.g. dmarc@example.com",
+  "Izvještaje pratim barem mjesec dana i svi moji servisi prolaze. Prijeđi na ": "I have followed the reports for at least a month and all my services pass. Move to ",
+  "punu primjenu politike": "applying the policy in full",
+  "Vrsta": "Type",
+  "Ime (host)": "Name (host)",
+  "u nekim sučeljima samo ": "in some panels only ",
+  "Sada": "Now",
+  "Predloženo": "Suggested",
+  "Kopiraj zapis": "Copy record",
+  "Zapis je kopiran": "Record copied",
+  "Zapis je u redu, ne treba ga mijenjati.": "The record is fine and needs no change.",
+  "Dodajte ga kao novi zapis.": "Add it as a new record.",
+  "Zamijenite postojeći zapis; nemojte dodavati drugi uz njega.": "Replace the existing record; do not add a second one next to it.",
+  "Obrišite sve postojeće i dodajte samo ovaj.": "Delete all the existing ones and add only this one.",
+  "DNS upita: ": "DNS lookups: ",
+  " od najviše 10": " of at most 10",
+  "brojim…": "counting…",
+  "Previše DNS upita: iznad 10 primatelji mogu smatrati SPF neispravnim i odbiti mail. Isključite servise koje više ne koristite ili neki premjestite na poddomenu.": "Too many DNS lookups: above 10, receivers may treat SPF as broken and reject mail. Switch off services you no longer use, or move some to a subdomain.",
+  "Nema SPF zapisa na: ": "No SPF record at: ",
+  "Zbog toga cijela provjera ne uspijeva. Ispravite tu vrijednost ili je isključite.": "This makes the whole check fail. Correct that value or switch it off.",
+  "Zapis koji mora objaviti ": "Record to be published by ",
   "Neke vode na razvoj, administraciju ili udaljeni pristup (označene crveno) i vrijedi provjeriti jesu li zaštićene.": "Some lead to development, administration or remote access (marked red), and it is worth checking that they are protected.",
 };
 // What each section answers, shown at its top: [Croatian, English].
@@ -294,6 +412,7 @@ const INTRO = {
 };
 // Explanations behind the question marks, by Croatian label: [Croatian, English].
 const HELP = {
+  "Spremi kao PDF": ["Otvara prozor za ispis. Kao pisač odaberite „Spremi kao PDF”. Izvještaj sadrži sve sekcije, ali ne i JSON.", "Opens the print window. Choose \\"Save as PDF\\" as the printer. The report contains every section, but not the JSON."],
   "Ocjena": ["Od A (najbolje) do F. Kreće se od 100 bodova i oduzima za svaki pronađeni problem. Točan izračun je ispod popisa nalaza.", "From A (best) to F. It starts at 100 points and loses some for each problem found. The exact calculation is below the list of findings."],
   "Što smo pronašli": ["Kritično: opasnost koju treba riješiti odmah. Upozorenje: stvarna slabost koju treba popraviti. Preporuka: dobro je imati, ali nije hitno.", "Critical: a danger to deal with right away. Warning: a real weakness that should be fixed. Recommendation: good to have, but not urgent."],
   "Tko stoji iza nje?": ["Naziv iz registra domena ili sa same stranice. Naziv sa stranice upisao je vlasnik stranice, pa ga vrijedi usporediti sa službenim registrom.", "The name from the domain registry or from the website itself. A name on the website was written by the site's owner, so it is worth comparing with an official register."],
@@ -459,7 +578,7 @@ function render(j, pending = new Set()) {
   const at = new Date(j.checked_at).toLocaleString(LANG === "en" ? "en-GB" : "hr-HR", { dateStyle: "short", timeStyle: "short" });
   const counts = [crit && count(crit, "crit"), warn && count(warn, "warn"), recs && count(recs, "rec")].filter(Boolean).join(", ");
   const verdict = t(crit ? "Pronađeni su ozbiljni problemi." : warn ? "Neke stvari treba popraviti." : "Nema ozbiljnih propusta.");
-  const copy = '<button type="button" class="ghost" data-copy>' + t("Kopiraj poveznicu") + '</button>';
+  const copy = '<div class="acts"><button type="button" class="ghost" data-copy>' + t("Kopiraj poveznicu") + '</button><div><button type="button" class="ghost" data-pdf>' + t("Spremi kao PDF") + '</button>' + qm("Spremi kao PDF") + '</div></div>';
   const empty = '<div class="badge" style="background:#ffffff0d;color:var(--mute);border:1px solid var(--line)"><b>';
   const checked = (counts ? counts + '. ' : '') + (LANG === "en" ? "Checked " : "Provjereno ") + esc(at) + '.';
   let h = '<div class="head">' + (pending.size
@@ -469,6 +588,8 @@ function render(j, pending = new Set()) {
     ? empty + '–</b></div><div class="txt"><div class="dom">' + esc(j.domain) + '</div><div class="say">' + t("Nema ocjene: nedostaju podaci (") + esc((sig.nedostaje || []).join(", ")) + ').</div><div class="sub">' + checked + '</div></div>' + copy
     : '<div class="badge" style="background:' + GRADE[sig.ocjena] + '22;color:' + GRADE[sig.ocjena] + ';border:1px solid ' + GRADE[sig.ocjena] + '"><b>' + sig.ocjena + '</b><small>' + sig.bodovi + '/100</small></div>' +
       '<div class="txt"><div class="dom">' + esc(j.domain) + '</div><div class="say">' + verdict + qm("Ocjena") + '</div><div class="sub">' + checked + ' ' + t("Ocjena govori koliko je domena tehnički zaštićena, a ne je li vlasnik pouzdan.") + '</div></div>' + copy) + '</div>';
+
+  if (!pending.size) h += '<p class="po">' + esc(location.origin + location.pathname + "?domena=" + encodeURIComponent(j.domain)) + '</p>';
 
   // The three questions. "Not known" and "not checked" are answers too; they must not look like a clean result.
   const card = (key, q, wait, v, sub, cls) => '<div class="card"><div class="k">' + t(q) + qm(q) + '</div>' +
@@ -486,7 +607,11 @@ function render(j, pending = new Set()) {
     card("domain", "Koliko dugo postoji?", busy("server"), s.starost_domene ? esc(s.starost_domene) : j.history?.first_seen ? t("Od ") + date(j.history.first_seen) : t("Nije poznato"),
       s.starost_domene ? t("registrirana ") + date(reg.created) : j.history?.first_seen ? t("prva snimka u web arhivi") : t("Datum registracije nije dostupan."), young ? "young" : "") + '</div>';
 
+  // Weak or missing SPF and DMARC: straight to the generator, once the e-mail data is complete.
+  const canFix = !pending.size && !dns.error && !!j.dns;
+  const fixOf = (n) => canFix && n.razina !== "ok" && AREA[n.podrucje] === "mail" ? (/DMARC/.test(n.tekst) ? "DMARC" : /SPF/.test(n.tekst) ? "SPF" : null) : null;
   const item = (n) => '<div class="f"><span class="lvl l-' + LVL[n.razina][1] + '">' + LVL[n.razina][0] + '</span><div class="body"><div class="area">' + esc(n.podrucje) + '</div>' + esc(n.tekst) + '</div>' +
+    (fixOf(n) ? '<button type="button" class="fix" data-fix="' + fixOf(n) + '" aria-label="' + t("Popravi " + fixOf(n)) + '">' + t("Popravi") + '</button>' : '') +
     (AREA[n.podrucje] ? '<a class="go" href="#s-' + AREA[n.podrucje] + '" data-go="' + AREA[n.podrucje] + '">' + t("Pogledaj podatke") + '</a>' : '') + '</div>';
   const todo = j.nalazi.filter((n) => n.razina !== "ok"), fine = j.nalazi.filter((n) => n.razina === "ok");
   const urgent = todo.filter((n) => n.razina !== "info"), tips = todo.filter((n) => n.razina === "info");
@@ -546,6 +671,8 @@ function render(j, pending = new Set()) {
     ["DANE (TLSA za mail server)", es.dane ? (es.dane.validated ? '<span class="yes">' + t("da") + '</span>' : es.dane.tlsa ? t("TLSA postoji, ali nije potvrđen DNSSEC-om") : t("nema")) : "–"],
     ["BIMI (logo u inboxu)", es.bimi ? '<span class="yes">' + t("da") + '</span>' + (es.bimi_logo ? ' · ' + ext(es.bimi_logo, t("logo")) : '') + (es.bimi_vmc ? ' · ' + ext(es.bimi_vmc, t("VMC certifikat")) : '') : t("nema")],
   ]);
+
+  if (S.mail != null && canFix) S.mail += '<section id="gen" aria-labelledby="gen-t">' + genIntro() + '</section>';
 
   const c = cert.current;
   S.cert = busy("cert") ? null : rows([
@@ -640,8 +767,150 @@ function render(j, pending = new Set()) {
       (k ? '<span class="lvl l-kriticno">' + count(k, "crit") + '</span>' : '') + (w ? '<span class="lvl l-upozorenje">' + count(w, "warn") + '</span>' : '') + (!k && !w && mine.some((n) => n.razina === "ok") ? '<span class="lvl l-ok">' + LVL.ok[0] + '</span>' : ''),
       '<div class="in"><p class="sm">' + INTRO[key][LANG === "en" ? 1 : 0] + '</p>' + S[key] + '</div>');
   }
-  if (!pending.size) h += '<details><summary>' + t("Svi podaci (JSON)") + '</summary><pre>' + esc(JSON.stringify(j, null, 2)) + '</pre></details>';
+  if (!pending.size) h += '<details class="json"><summary>' + t("Svi podaci (JSON)") + '</summary><pre>' + esc(JSON.stringify(j, null, 2)) + '</pre></details>';
   return h;
+}
+
+// ---------- SPF and DMARC generator ----------
+// Runs in this page only: the records come from Cloudflare's resolver, the rules are in mailfix.js, and what the
+// visitor enters stays in "gen" until the next search.
+let gen = null, last = null;
+const $ = (id) => document.getElementById(id);
+const tn = (n) => esc(LANG === "en" ? n.en : n.hr);
+const genIntro = () => '<h4 id="gen-t" tabindex="-1">' + t("Izrada SPF i DMARC zapisa") + '</h4><p class="sm">' + t("Ako zapisi nedostaju ili su slabi, ovdje možete složiti ispravne i kopirati ih.") + '</p><button type="button" class="go2" data-gen>' + t("Izradi zapise") + '</button>';
+const box = (attrs, label, hint) => '<label class="o"><input ' + attrs + '><span>' + label + (hint ? '<span class="sm">' + hint + '</span>' : '') + '</span></label>';
+
+async function openGen(focus) {
+  const el = $("gen"), report = last;
+  if (!el || !report) return;
+  if (!gen) {
+    const me = gen = { domain: report.domain };
+    el.innerHTML = '<h4 id="gen-t" tabindex="-1">' + t("Izrada SPF i DMARC zapisa") + '</h4><p class="sm">' + t("Čitam trenutačne zapise…") + '</p>';
+    $("gen-t").focus({ preventScroll: true }); say(t("Čitam trenutačne zapise…"));
+    try {
+      const dns = cachedDns(makeDns(CLOUDFLARE_DOH)), data = await mailRecords(me.domain, dns);
+      if (gen !== me) return;
+      const es = report.dns.email_security || {};
+      const found = detectServices({ provider: report.dns.email_provider, senders: report.dns.spf_senders, selectors: es.dkim_selectors_found, records: data.spf });
+      const terms = spfTerms(data.spf);
+      const items = terms.map((x) => ({ type: "term", id: x.key, text: x.text, name: x.service, on: true, hint: x.late ? "iza „all”, zato sada ne vrijedi" : x.how === "own" ? "obično ne mora biti u SPF-u ove domene" : "već je u SPF zapisu" }))
+        .concat(found.map((id) => ({ type: "service", id, name: SERVICES.find((s) => s.id === id).name, on: false, hint: "pronađeno provjerom, označite ako šalje mail" })));
+      if (new RegExp("^Vlastiti server").test(report.dns.email_provider || "") && !terms.some((x) => x.key === "mx")) items.push({ type: "extra", id: "mx", name: t("Mail serveri domene (MX)"), on: false, hint: "pronađeno provjerom, označite ako šalje mail" });
+      Object.assign(me, { dns, data, items, mx: report.dns.mx?.length > 0, sends: true, none: false, complete: false, address: "", reviewed: false, count: 0, values: {} });
+      el.innerHTML = genForm();
+      genList(); genUpdate();
+    } catch {
+      if (gen !== me) return;
+      gen = null;
+      el.innerHTML = '<h4 id="gen-t" tabindex="-1">' + t("Izrada SPF i DMARC zapisa") + '</h4><p class="bad">' + t("DNS zapisi se ne mogu pročitati iz ovog preglednika, a bez njih prijedlog ne bi bio pouzdan.") + '</p><button type="button" class="go2" data-gen>' + t("Pokušaj ponovno") + '</button>';
+      say(t("DNS zapisi se ne mogu pročitati iz ovog preglednika, a bez njih prijedlog ne bi bio pouzdan."));
+      return;
+    }
+  }
+  if (!gen.items) return; // still loading; the first call finishes it
+  const target = $(focus === "SPF" && gen.sends ? "gen-spf" : focus === "DMARC" && gen.sends ? "gen-dmarc" : "gen-t");
+  target.focus({ preventScroll: true });
+  target.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+}
+
+function genForm() {
+  const dm = buildDmarc({ domain: gen.domain, records: gen.data.dmarc, cname: gen.data.dmarcCname, inherited: gen.data.inherited });
+  const spfFixed = !!gen.data.spfCname;
+  return '<h4 id="gen-t" tabindex="-1">' + t("Izrada SPF i DMARC zapisa") + '</h4><p class="sm">' + t("Krećemo od zapisa koje domena već ima. Ništa se ne sprema, a novi zapis sami unosite kod svog DNS pružatelja.") + '</p>' +
+    '<fieldset><legend>' + t("Šalje li ova domena mail?") + '</legend>' + box('type="radio" name="g-send" value="yes" checked', t("Da, ili ne znam")) + box('type="radio" name="g-send" value="no"', t("Ne, nikad ne šalje mail")) + '</fieldset>' +
+    '<div id="g-no" hidden>' + (gen.mx ? '<p class="warn">' + t("Domena ima MX zapise, dakle prima mail. I odgovor na primljeni mail računa se kao slanje.") + '</p>' : '') +
+      box('type="checkbox" data-g="none"', t("Potvrđujem: ni domena ni njezine poddomene ne šalju mail, ni s weba, ni račune, ni newslettere.")) + '<div id="g-none"></div></div>' +
+    '<div id="g-yes"><h5 id="gen-spf" tabindex="-1">SPF</h5>' + (spfFixed ? '' :
+      '<fieldset><legend>' + t("Koji servisi šalju mail u ime domene?") + '</legend><p class="sm">' + t("Popis je samo polazište, jer provjera ne može pronaći sve. Sjetite se web obrazaca, newslettera, računa i pisača.") + '</p><div id="g-list"></div></fieldset>' +
+      '<label class="l" for="g-svc">' + t("Dodaj servis") + '</label><form class="add" data-add="svc"><select id="g-svc"><option value="">' + t("Odaberite servis") + '</option>' + SERVICES.map((s) => '<option value="' + s.id + '">' + esc(s.name) + '</option>').join("") + '</select><button class="ghost">' + t("Dodaj") + '</button></form>' +
+      '<label class="l" for="g-src">' + t("IP adresa servera ili vrijednost iz uputa servisa") + '</label><form class="add" data-add="src"><input id="g-src" maxlength="500" placeholder="' + t("npr. 185.62.73.10 ili include:spf.servis.com") + '" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="g-src-e"><button class="ghost">' + t("Dodaj") + '</button></form><p id="g-src-e" class="bad" hidden></p>' +
+      '<div style="margin-top:14px">' + box('type="checkbox" data-g="complete"', t("Popis je potpun: nijedan drugi servis ne šalje mail u ime ove domene.")) + '</div>') + '<div id="g-spf"></div>' +
+      '<h5 id="gen-dmarc" tabindex="-1">DMARC</h5>' + (dm.state === "own" ? '<p class="sm">' + t("Put do zaštite: none → quarantine → reject. Prije svakog koraka barem mjesec dana čitajte izvještaje i provjerite prolaze li svi Vaši servisi.") + '</p>' : '') +
+      (dm.state === "own" && dm.needsRua ? '<label class="l" for="g-rua">' + t("Adresa za DMARC izvještaje") + '</label><form class="add" data-add="rua"><input id="g-rua" type="text" inputmode="email" maxlength="254" placeholder="' + t("npr. dmarc@primjer.hr") + '" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="g-rua-h g-rua-e"></form><p id="g-rua-e" class="bad" hidden></p><p id="g-rua-h" class="sm" style="margin-top:6px">' + t("Bit će javno vidljiva u DNS-u, zato je bolji poseban sandučić nego osobna adresa. Ovaj alat je ne šalje i ne sprema.") + '</p>' : '') +
+      (dm.next ? box('type="checkbox" data-g="reviewed"', t("Izvještaje pratim barem mjesec dana i svi moji servisi prolaze. Prijeđi na ") + (dm.next === "full" ? t("punu primjenu politike") : 'p=' + dm.next) + '.') : '') + '<div id="g-dmarc"></div></div>';
+}
+
+function genList() {
+  if (!$("g-list")) return;
+  $("g-list").innerHTML = gen.items.map((x, i) => box('type="checkbox" data-item="' + i + '"' + (x.on ? ' checked' : ''), x.name ? esc(x.name) : '<span class="mono">' + esc(x.text) + '</span>',
+    (x.name && x.text ? '<span class="mono">' + esc(x.text) + '</span> · ' : '') + esc(t(x.hint)))).join("") || '<p class="sm">' + t("Nijedan servis nije pronađen.") + '</p>';
+}
+
+// One record: what is there now, what to publish, where, and why.
+function genRecord(kind, r) {
+  gen.values[kind] = r.value;
+  const facts = [["Vrsta", r.type], ["Ime (host)", '<span class="mono">' + esc(r.state === "inherited" ? gen.data.inherited.host : r.host) + '</span>' + (r.value ? '<span class="sm"> · ' + t("u nekim sučeljima samo ") + '<span class="mono">' + esc(r.short) + '</span></span>' : '')],
+    ["Sada", r.current.length ? r.current.map((x) => '<span class="old mono">' + esc(x) + '</span>').join("") : t("nema")]];
+  if (r.value && r.changed) facts.push(["Predloženo", '<code class="rec mono">' + esc(r.value) + '</code><button type="button" class="fix" data-rec="' + kind + '" aria-label="' + t("Kopiraj zapis") + ' ' + kind + '">' + t("Kopiraj zapis") + '</button><p class="sm" style="margin-top:8px">' +
+    t(!r.current.length ? "Dodajte ga kao novi zapis." : r.current.length === 1 ? "Zamijenite postojeći zapis; nemojte dodavati drugi uz njega." : "Obrišite sve postojeće i dodajte samo ovaj.") + '</p>']);
+  return '<div class="res"><dl>' + facts.map(([k, v]) => '<dt>' + t(k) + '</dt><dd>' + v + '</dd>').join("") + '</dl>' +
+    (r.value && !r.changed ? '<p class="yes" style="margin:10px 0 0">' + t("Zapis je u redu, ne treba ga mijenjati.") + '</p>' : '') +
+    (r.notes.length ? '<ul>' + r.notes.map((n) => '<li>' + tn(n) + '</li>').join("") + '</ul>' : '') + (r.error ? '<p class="bad">' + tn(r.error) + '</p>' : '') +
+    (r.authorise || []).map((x) => '<p class="sm" style="margin:12px 0 4px">' + t("Zapis koji mora objaviti ") + esc(x.domain) + ' (TXT)</p><span class="old mono">' + esc(x.host) + '</span><span class="old mono">' + esc(x.value) + '</span>').join("") +
+    (kind === "SPF" && r.value && gen.sends ? '<p class="sm" style="margin:12px 0 0">' + t("DNS upita: ") + '<span id="g-count">' + t("brojim…") + '</span></p><div id="g-warn"></div>' : '') + '</div>';
+}
+
+function genUpdate(typing = false) {
+  const { domain, data } = gen;
+  $("g-no").hidden = gen.sends; $("g-yes").hidden = !gen.sends;
+  gen.values = {};
+  const me = gen, turn = ++gen.count;
+  if (!gen.sends) {
+    $("g-none").innerHTML = !gen.none ? '<p class="sm">' + t("Potvrdite gore da domena ne šalje mail pa će se prikazati zapisi.") + '</p>'
+      : '<h5>SPF</h5>' + genRecord("SPF", buildSpf({ domain, records: data.spf, cname: data.spfCname, noMail: true })) +
+        '<h5>DMARC</h5>' + genRecord("DMARC", buildDmarc({ domain, records: data.dmarc, cname: data.dmarcCname, inherited: data.inherited, noMail: true }));
+    return;
+  }
+  const dm = buildDmarc({ domain, records: data.dmarc, cname: data.dmarcCname, inherited: data.inherited, address: gen.address, reviewed: gen.reviewed });
+  const field = $("g-rua");
+  if (field) {
+    // A wrong address is pointed out when the visitor leaves the field, not while typing.
+    const wrong = !typing && dm.error?.code === "address-bad";
+    field.setAttribute("aria-invalid", String(wrong));
+    $("g-rua-e").hidden = !wrong; $("g-rua-e").textContent = wrong ? (LANG === "en" ? dm.error.en : dm.error.hr) : "";
+    if (dm.error?.code === "address-bad") dm.error = null;
+  }
+  $("g-dmarc").innerHTML = genRecord("DMARC", dm);
+  if (typing) return;
+  if (!data.spfCname && !gen.complete) {
+    $("g-spf").innerHTML = '<div class="res"><dl><dt>' + t("Sada") + '</dt><dd>' + (data.spf.length ? data.spf.map((x) => '<span class="old mono">' + esc(x) + '</span>').join("") : t("nema")) + '</dd></dl><p class="sm" style="margin:10px 0 0">' + t("Potvrdite da je popis potpun pa će se prikazati SPF zapis. Mail iz servisa koji nedostaje mogao bi završiti u neželjenoj pošti.") + '</p></div>';
+    return;
+  }
+  const pick = (type, on) => gen.items.filter((x) => x.type === type && x.on === on).map((x) => x.id);
+  const spf = buildSpf({ domain, records: data.spf, cname: data.spfCname, removed: pick("term", false), services: pick("service", true), terms: pick("extra", true) });
+  $("g-spf").innerHTML = genRecord("SPF", spf);
+  if (spf.value) spfCheck(spf.value, gen.dns).then(({ lookups, missing }) => {
+    if (gen !== me || me.count !== turn || !$("g-count")) return;
+    $("g-count").innerHTML = '<span class="' + (lookups > 10 ? 'no' : 'yes') + '">' + lookups + '</span>' + t(" od najviše 10");
+    const warn = [lookups > 10 && t("Previše DNS upita: iznad 10 primatelji mogu smatrati SPF neispravnim i odbiti mail. Isključite servise koje više ne koristite ili neki premjestite na poddomenu."),
+      missing.length && t("Nema SPF zapisa na: ") + missing.join(", ") + ". " + t("Zbog toga cijela provjera ne uspijeva. Ispravite tu vrijednost ili je isključite.")].filter(Boolean);
+    $("g-warn").innerHTML = warn.map((x) => '<p class="warn">' + esc(x) + '</p>').join("");
+    if (warn.length) say(warn.join(" "));
+  });
+}
+
+function genAdd(form) {
+  if (form.dataset.add === "rua") return $("g-rua").blur();
+  const put = (item) => {
+    const old = gen.items.find((x) => x.id === item.id || (item.type === "service" && x.name === item.name));
+    if (old) old.on = true; else gen.items.push({ ...item, on: true, hint: "dodali ste sami" });
+    return old ? t("Već je na popisu.") : t("Dodano: ") + (item.name || item.text);
+  };
+  let told;
+  if (form.dataset.add === "svc") {
+    const s = SERVICES.find((x) => x.id === $("g-svc").value);
+    if (!s) return $("g-svc").focus();
+    told = put({ type: "service", id: s.id, name: s.name });
+    $("g-svc").value = "";
+  } else {
+    const field = $("g-src"), r = parseSource(field.value, gen.domain);
+    field.setAttribute("aria-invalid", String(!!r.error));
+    $("g-src-e").hidden = !r.error; $("g-src-e").textContent = r.error ? (LANG === "en" ? r.error.en : r.error.hr) : "";
+    if (r.error) return field.focus();
+    told = r.terms.map((text) => put({ type: "extra", id: text, text })).join(" ");
+    field.value = "";
+  }
+  genList(); genUpdate(); say(told);
 }
 
 const f = document.getElementById("f"), d = document.getElementById("d"), b = document.getElementById("b"), out = document.getElementById("out");
@@ -663,6 +932,37 @@ const langLink = () => {
 };
 langLink();
 
+out.addEventListener("submit", (e) => { if (e.target.dataset.add) { e.preventDefault(); genAdd(e.target); } });
+out.addEventListener("input", (e) => { if (e.target.id === "g-rua") { gen.address = e.target.value; genUpdate(true); } });
+out.addEventListener("change", (e) => {
+  const x = e.target;
+  if (!gen?.items || !x.closest("#gen")) return;
+  if (x.name === "g-send") gen.sends = x.value === "yes";
+  else if (x.dataset.item) gen.items[x.dataset.item].on = x.checked;
+  else if (x.dataset.g) gen[x.dataset.g] = x.checked;
+  else if (x.id === "g-rua") gen.address = x.value;
+  else return;
+  genUpdate();
+  say(x.getAttribute("aria-invalid") === "true" ? $("g-rua-e").textContent : t("Prijedlog je ažuriran."));
+});
+
+// "Save as PDF" is the browser's own print window: no library, and the text stays selectable. Everything folded
+// is opened for it and closed again afterwards; the title becomes the suggested file name.
+let printed = null;
+function printReady() {
+  if (printed || !last) return;
+  printed = { title: document.title, closed: [...out.querySelectorAll("details:not([open]):not(.json)")] };
+  printed.closed.forEach((x) => { x.open = true; });
+  const day = new Date(last.checked_at), two = (n) => String(n).padStart(2, "0");
+  document.title = last.domain + " " + t("provjera domene") + " " + day.getFullYear() + "-" + two(day.getMonth() + 1) + "-" + two(day.getDate());
+}
+addEventListener("beforeprint", printReady);
+addEventListener("afterprint", () => {
+  if (!printed) return;
+  printed.closed.forEach((x) => { x.open = false; });
+  document.title = printed.title; printed = null;
+});
+
 // A question or a finding opens its section and scrolls to it, without adding "#s-…" to the address people share.
 out.addEventListener("click", async (e) => {
   const cp = e.target.closest("[data-copy]");
@@ -672,6 +972,19 @@ out.addEventListener("click", async (e) => {
     setTimeout(() => { cp.textContent = t("Kopiraj poveznicu"); }, 2000);
     return;
   }
+  const rec = e.target.closest("[data-rec]");
+  if (rec) {
+    const code = rec.parentElement.querySelector(".rec");
+    // Without access to the clipboard the record is selected, ready for Ctrl+C.
+    try { await navigator.clipboard.writeText(gen.values[rec.dataset.rec]); } catch { getSelection().selectAllChildren(code); return; }
+    rec.textContent = t("Zapis je kopiran"); say(t("Zapis je kopiran"));
+    setTimeout(() => { rec.textContent = t("Kopiraj zapis"); }, 2000);
+    return;
+  }
+  if (e.target.closest("[data-pdf]")) { printReady(); window.print(); return; }
+  if (e.target.closest("[data-gen]")) { openGen(); return; }
+  const fix = e.target.closest("[data-fix]");
+  if (fix) { opened.add("mail"); $("s-mail").open = true; openGen(fix.dataset.fix); return; }
   if (e.target.closest("[data-all]")) {
     const open = !allOpen();
     for (const k of Object.keys(TITLES)) {
@@ -790,7 +1103,7 @@ f.addEventListener("submit", (e) => {
     return;
   }
   d.removeAttribute("aria-invalid"); d.value = domain;
-  opened.clear();
+  opened.clear(); gen = last = null;
   document.body.classList.add("has");
   const me = ++run, started = Date.now();
   const parts = {}, pending = new Set(["server", "dns", "cert", "hosting", "subs"]);
@@ -803,6 +1116,7 @@ f.addEventListener("submit", (e) => {
     if (me !== run) return;
     const j = assemble(domain, parts, started, LANG);
     keepTip(() => { out.innerHTML = render(j, j.sazetak.registrirana === false ? new Set() : pending); });
+    if (!pending.size) last = j;
     if (!pending.size || j.sazetak.registrirana === false) {
       b.disabled = false; b.textContent = t("Provjeri");
       say(j.sazetak.registrirana === false ? t("Domena nije registrirana.") : j.sigurnost.ocjena ? t("Provjera je gotova. Ocjena: ") + j.sigurnost.ocjena : t("Provjera je gotova."));

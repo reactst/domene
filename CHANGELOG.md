@@ -8,6 +8,12 @@ release, and fixes, wording and style changes are a patch.
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-28
+
+### Added
+- SPF and DMARC generator in the Email section, opened with "Fix" next to a finding. It starts from the current records and the services you confirm, merges several SPF records into one, counts DNS lookups, never weakens a DMARC policy, and explains each change. It runs in the browser; the grade and the `/api` JSON are unchanged.
+- "Save as PDF": the whole report in a print layout, through the browser's print window.
+
 ## [1.4.0] - 2026-12-28
 
 ### Added
@@ -144,7 +150,8 @@ The first numbered release and the first one published as open source.
 ### Versioning
 - The version appears in the page footer, in the `x-tool-version` response header, as `tool_version` in `/api` and in `node cli.js --version`.
 
-[Unreleased]: https://github.com/reactst/domene/compare/v1.4.0...HEAD
+[Unreleased]: https://github.com/reactst/domene/compare/v1.5.0...HEAD
+[1.5.0]: https://github.com/reactst/domene/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/reactst/domene/compare/v1.3.1...v1.4.0
 [1.3.1]: https://github.com/reactst/domene/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/reactst/domene/compare/v1.2.1...v1.3.0

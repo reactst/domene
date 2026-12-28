@@ -3,7 +3,7 @@
 Enter a domain and the tool checks public sources and returns a structured report: a summary, a security grade from A to F,
 findings ranked by severity, and all the raw data as JSON and as a web page. It runs at [domene.gintech.hr](https://domene.gintech.hr).
 
-The current version is 1.4.0. [CHANGELOG.md](CHANGELOG.md) lists the changes.
+The current version is 1.5.0. [CHANGELOG.md](CHANGELOG.md) lists the changes.
 
 ## What it checks
 
@@ -21,6 +21,29 @@ The current version is 1.4.0. [CHANGELOG.md](CHANGELOG.md) lists the changes.
 | Standards and reputation | security.txt, verified Android/iOS apps, HSTS preload, MDN HTTP Observatory grade, Tranco rank, green hosting; links to urlscan.io and, for .hr, the HAW web archive | the site's /.well-known files, hstspreload.org, MDN, Tranco, Green Web Foundation |
 | History | first and last snapshot of the site | Wayback Machine |
 | Reputation | phishing, malware and botnet lists, hijacked networks | Phishing Army, Spamhaus (DBL/ZEN and DROP), Google Safe Browsing, URLhaus and Feodo Tracker only with `NONCOMMERCIAL_SOURCES` |
+
+## Fixing SPF and DMARC
+
+When a check finds a missing or weak SPF or DMARC record, "Fix" next to the finding opens a generator in the Email section. It starts from the domain's current records and shows a corrected one to copy, with the record type, the host name and one sentence for each change. You add the record yourself at your DNS provider.
+
+- You confirm which services send mail. What the check found is only a starting point, and the SPF record appears once you confirm that the list is complete.
+- SPF: there is always exactly one record, and several are merged. Existing entries stay unless you switch them off, `+all` and `?all` become `~all`, and `-all` stays. The tool counts the DNS lookups, warns above 10, and warns about an include that has no SPF record.
+- DMARC: a new record starts at `p=none` with a reporting address you enter. An existing policy is never weakened, and it goes up one step at a time (none, quarantine, reject), only after you confirm that you have reviewed the reports. If `_dmarc` is a CNAME, the policy belongs to that provider and no record is offered.
+- `v=spf1 -all` and `p=reject` for a domain without mail are offered only after you confirm that nothing sends mail from it.
+
+The rules are in `src/mailfix.js`, which makes no requests, and follow RFC 7208 (SPF), RFC 9989 (DMARC) and RFC 9990 (reports to another domain). Everything runs in the browser. The only requests are DNS lookups to the resolver the check already uses, including lookups of an include you type in. The reporting address is not sent or stored.
+
+Include values come from each service's own documentation; the links are in `SERVICES` in `src/mailfix.js`. Check them again when you add a service or when one changes its instructions:
+
+| In the domain's own SPF record | Services |
+|---|---|
+| a fixed include | Fastmail, GoDaddy, Google Workspace, Hostinger, iCloud, Mailgun, Microsoft 365, MXroute, OVH, Proton Mail, Purelymail |
+| nothing, because returned mail goes to the service's own domain or a subdomain | Amazon SES, Brevo, Mailchimp, Resend, SendGrid |
+| a value copied from the account, because it differs by account or data centre | HubSpot, Zoho Mail |
+
+## Saving a report as PDF
+
+"Save as PDF" opens the browser's print window, where you choose "Save as PDF" as the printer. A print stylesheet puts the whole report on white with every section open, and leaves out the form, the generator and the JSON.
 
 ## Running it
 
@@ -60,7 +83,7 @@ The server does everything else:
 | `/api?domena=x` | the full report (the server does everything), for outside use; no phone numbers or personal email addresses | API key only (`x-api-key` header) |
 | `/uvjeti`, `/terms` | terms of use (HR / EN, `?lang=` switches language) | anyone |
 | `/privatnost`, `/privacy` | 301 to the operator's privacy notice (`privacy_hr` / `privacy_en` in `src/operator.js`) | anyone |
-| `/m/<module>.js` | modules for the browser (`lib`, `netguard`, `dnsinfo`, `hosting`, `certs`, `subdomains`, `parts`, `report`) | anyone |
+| `/m/<module>.js` | modules for the browser (`lib`, `netguard`, `dnsinfo`, `mailfix`, `hosting`, `certs`, `subdomains`, `parts`, `report`) | anyone |
 
 Each section appears as soon as its data arrives, and the grade appears once every part is in. The server and the browser use the same code (`src/report.js`) to work out the grade and findings.
 

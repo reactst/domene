@@ -3,6 +3,7 @@
 !lib.js
 !netguard.js
 !dnsinfo.js
+!mailfix.js
 !hosting.js
 !certs.js
 !subdomains.js

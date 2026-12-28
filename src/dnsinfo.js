@@ -1,6 +1,7 @@
 // DNS: records, providers, e-mail security (SPF with its DNS-lookup count, DMARC, DKIM, MTA-STS, TLS-RPT,
 // BIMI, DANE and reverse DNS for the main mail server), HTTPS record (HTTP/3, ECH), DNSSEC and CAA.
 import { unquote, fetchTarget, readTextCapped, uniq, registrableDomain, IN_BROWSER } from "./lib.js";
+import { isSpf, isDmarc, parseSpf } from "./mailfix.js";
 
 const PROVIDERS = {
   dns: [
@@ -32,7 +33,7 @@ const providerFor = (list, hosts) => {
 // RFC 7208 §4.6.4: evaluating SPF may cause at most 10 DNS lookups (include, a, mx, ptr, exists, redirect),
 // counted across all nested includes; more is a permanent error and receivers may reject the mail.
 // Bounded: at most 25 nested records are fetched, and a loop is not followed twice.
-async function spfLookups(record, dns, seen = new Set(), budget = { left: 25 }) {
+export async function spfLookups(record, dns, seen = new Set(), budget = { left: 25 }) {
   let n = 0;
   for (const term of record.split(/\s+/).slice(1)) {
     const m = term.match(/^[+~?-]?(include|a|mx|ptr|exists|redirect)(?=$|[:=\/])(?:[:=]([^\/\s]+))?/i); // "a" must not match "all"
@@ -46,6 +47,43 @@ async function spfLookups(record, dns, seen = new Set(), budget = { left: 25 }) 
     }
   }
   return n;
+}
+
+// The current SPF and DMARC records for the generator (mailfix.js). Unlike the report it returns all of them, since
+// several cancel each other, and says when a name is a CNAME. A failed lookup throws: it must not look like "no record".
+export async function mailRecords(domain, dns) {
+  const root = registrableDomain(domain);
+  const read = async (name) => {
+    const j = await dns.full(name, "TXT").catch(() => null) || await dns.full(name, "TXT").catch(() => null);
+    if (!j || (j.Status !== undefined && j.Status !== 0 && j.Status !== 3)) throw new Error("DNS upit nije uspio");
+    const rows = j.Answer || [];
+    return { txt: rows.filter((x) => x.type === 16).map((x) => unquote(x.data)), cname: rows.find((x) => x.type === 5)?.data.replace(/\.$/, "").toLowerCase() || null };
+  };
+  const [own, dm, up] = await Promise.all([read(domain), read(`_dmarc.${domain}`), root === domain ? null : read(`_dmarc.${root}`)]);
+  // "*.domain CNAME …" answers for _dmarc too, but does not stand in the way of a record added there.
+  if (dm.cname && !dm.txt.some(isDmarc) && (await read(`_domene-check.${domain}`)).cname === dm.cname) dm.cname = null;
+  const parent = up?.txt.find(isDmarc);
+  return { domain, spf: own.txt.filter(isSpf), spfCname: own.cname, dmarc: dm.txt.filter(isDmarc), dmarcCname: dm.cname, inherited: parent ? { host: `_dmarc.${root}`, record: parent } : null };
+}
+
+// The generator counts again after every change, so answers are kept for as long as the form is open.
+export function cachedDns(dns) {
+  const memo = new Map();
+  const full = (name, type) => {
+    const key = name.toLowerCase() + " " + type;
+    if (!memo.has(key)) memo.set(key, dns.full(name, type).then((j) => { if (!j) memo.delete(key); return j; }, (e) => { memo.delete(key); throw e; }));
+    return memo.get(key);
+  };
+  return { full, q: async (name, type) => ((await full(name, type).catch(() => null))?.Answer || []).filter((x) => x.type === 16 || type !== "TXT").map((x) => x.data) };
+}
+
+// Checks a suggested SPF record in DNS: how many lookups it needs, and which of its includes have no SPF record
+// (one such include makes the whole check fail). A failed lookup is not counted as a missing record.
+export async function spfCheck(record, dns) {
+  const names = parseSpf(record).filter((x) => (x.kind === "include" || x.kind === "redirect") && !x.bad && !x.arg.includes("%")).map((x) => x.arg);
+  const [lookups, ...found] = await Promise.all([spfLookups(record, dns), ...names.map((n) => dns.full(n, "TXT").catch(() => null))]);
+  const missing = names.filter((_, i) => (found[i]?.Status === 0 || found[i]?.Status === 3) && !(found[i].Answer || []).some((x) => x.type === 16 && isSpf(unquote(x.data))));
+  return { lookups, missing };
 }
 
 // Reverse DNS of the main mail server: its IP should have a name (PTR) that leads back to the same IP.

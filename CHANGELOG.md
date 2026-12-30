@@ -8,6 +8,11 @@ release, and fixes, wording and style changes are a patch.
 
 ## [Unreleased]
 
+## [1.6.1] - 2026-12-30
+
+### Changed
+- The footer of the PDF report says "report by domene.gintech.hr".
+
 ## [1.6.0] - 2026-12-30
 
 ### Added
@@ -160,7 +165,8 @@ The first numbered release and the first one published as open source.
 ### Versioning
 - The version appears in the page footer, in the `x-tool-version` response header, as `tool_version` in `/api` and in `node cli.js --version`.
 
-[Unreleased]: https://github.com/reactst/domene/compare/v1.6.0...HEAD
+[Unreleased]: https://github.com/reactst/domene/compare/v1.6.1...HEAD
+[1.6.1]: https://github.com/reactst/domene/compare/v1.6.0...v1.6.1
 [1.6.0]: https://github.com/reactst/domene/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/reactst/domene/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/reactst/domene/compare/v1.3.1...v1.4.0

@@ -3,7 +3,7 @@
 Enter a domain and the tool checks public sources and returns a structured report: a summary, a security grade from A to F,
 findings ranked by severity, and all the raw data as JSON and as a web page. It runs at [domene.gintech.hr](https://domene.gintech.hr).
 
-The current version is 1.6.0. [CHANGELOG.md](CHANGELOG.md) lists the changes.
+The current version is 1.6.1. [CHANGELOG.md](CHANGELOG.md) lists the changes.
 
 ## What it checks
 
@@ -47,7 +47,7 @@ The retro terminal theme is in `src/theme.js` and applies to screens only, so th
 
 ## Saving a report as PDF
 
-"Save as PDF" opens the browser's print window, where you choose "Save as PDF" as the printer. A print stylesheet lays the whole report out as a dot matrix printout, with every section open, and leaves out the logo, the form, the generator and the JSON. The title is "Domain check for: <domain>", and each page ends with "report by gintech.hr". Chrome and Edge also draw the green bar paper and page numbers, and leave out their own date and address lines; other browsers print on plain paper. The typeface (`src/matrix-font.js`) is made from VT323 by `scripts/make-matrix-font.py`.
+"Save as PDF" opens the browser's print window, where you choose "Save as PDF" as the printer. A print stylesheet lays the whole report out as a dot matrix printout, with every section open, and leaves out the logo, the form, the generator and the JSON. The title is "Domain check for: <domain>", and each page ends with "report by domene.gintech.hr". Chrome and Edge also draw the green bar paper and page numbers, and leave out their own date and address lines; other browsers print on plain paper. The typeface (`src/matrix-font.js`) is made from VT323 by `scripts/make-matrix-font.py`.
 
 ## Running it
 

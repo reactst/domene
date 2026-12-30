@@ -215,7 +215,7 @@ ${FONT_PRELOAD}
   .pt,.pm,.ph,.pf,.paper{display:none}
   @page{margin:14mm 16mm}
   @page report{margin:0;
-    @bottom-left{content:"report by gintech.hr";font:13px/16px Matrix,monospace;color:#33343c;margin:-40px 0 0 64px;width:80mm;height:16px;text-align:left}
+    @bottom-left{content:"report by domene.gintech.hr";font:13px/16px Matrix,monospace;color:#33343c;margin:-40px 0 0 64px;width:80mm;height:16px;text-align:left}
     @bottom-right{content:counter(page) "/" counter(pages);font:13px/16px Matrix,monospace;color:#33343c;margin:-40px 64px 0 0;width:40mm;height:16px;text-align:right}}
   @media print{
     :root{--ink:#1b1c24;--red:#b3261e;--g:var(--ink);--c:var(--ink);--y:var(--ink);--mute:#4b4d57;--bg:#fff;--card:#fff;--line:transparent}
@@ -309,7 +309,7 @@ __PAPER__
   </ul>
   <p class="note">__NOTE__</p>
 </main>
-<div class="pf"><span>report by gintech.hr</span></div>
+<div class="pf"><span>report by domene.gintech.hr</span></div>
 __FOOTER__
 <script type="module">
 // The server part (/api/server) and the CORS part (/api/cors, or this browser when BROWSER_CHECKS is on)

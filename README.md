@@ -3,7 +3,7 @@
 Enter a domain and the tool checks public sources and returns a structured report: a summary, a security grade from A to F,
 findings ranked by severity, and all the raw data as JSON and as a web page. It runs at [domene.gintech.hr](https://domene.gintech.hr).
 
-The current version is 1.5.0. [CHANGELOG.md](CHANGELOG.md) lists the changes.
+The current version is 1.6.0. [CHANGELOG.md](CHANGELOG.md) lists the changes.
 
 ## What it checks
 
@@ -41,9 +41,13 @@ Include values come from each service's own documentation; the links are in `SER
 | nothing, because returned mail goes to the service's own domain or a subdomain | Amazon SES, Brevo, Mailchimp, Resend, SendGrid |
 | a value copied from the account, because it differs by account or data centre | HubSpot, Zoho Mail |
 
+## The look
+
+The retro terminal theme is in `src/theme.js` and applies to screens only, so the PDF has a layout of its own. The scan console (`src/scan.js`) shows only real steps and answers, and never delays the report. The display typeface is [VT323](https://fonts.google.com/specimen/VT323) (SIL Open Font License 1.1), embedded in `src/font.js`.
+
 ## Saving a report as PDF
 
-"Save as PDF" opens the browser's print window, where you choose "Save as PDF" as the printer. A print stylesheet puts the whole report on white with every section open, and leaves out the form, the generator and the JSON.
+"Save as PDF" opens the browser's print window, where you choose "Save as PDF" as the printer. A print stylesheet lays the whole report out as a dot matrix printout, with every section open, and leaves out the logo, the form, the generator and the JSON. The title is "Domain check for: <domain>", and each page ends with "report by gintech.hr". Chrome and Edge also draw the green bar paper and page numbers, and leave out their own date and address lines; other browsers print on plain paper. The typeface (`src/matrix-font.js`) is made from VT323 by `scripts/make-matrix-font.py`.
 
 ## Running it
 

@@ -8,6 +8,16 @@ release, and fixes, wording and style changes are a patch.
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-30
+
+### Added
+- Scan console: while a check runs, the domain's name is decoded letter by letter as the sources answer, next to each source's state and a log of what was asked and found. It folds into one line above the report and can be opened again. Visitors who ask for reduced motion see it without animation.
+
+### Changed
+- Retro terminal look for the tool and the terms page: green for what the tool shows, amber for what the visitor types or presses. The display typeface (VT323) is served from the tool's own address.
+- The report saved as PDF looks like a dot matrix printout on green bar paper: a summary with the grade first, findings in columns, dot leaders instead of boxes, lists as text, and red only for what is critical. The paper and the page numbers need Chrome or Edge; other browsers print the same text on plain paper. It takes about half the pages.
+- The report saved as PDF has no logo. Its title is "Domain check for: <domain>", and every page ends with "report by gintech.hr" in small print.
+
 ## [1.5.0] - 2026-12-28
 
 ### Added
@@ -150,7 +160,8 @@ The first numbered release and the first one published as open source.
 ### Versioning
 - The version appears in the page footer, in the `x-tool-version` response header, as `tool_version` in `/api` and in `node cli.js --version`.
 
-[Unreleased]: https://github.com/reactst/domene/compare/v1.5.0...HEAD
+[Unreleased]: https://github.com/reactst/domene/compare/v1.6.0...HEAD
+[1.6.0]: https://github.com/reactst/domene/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/reactst/domene/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/reactst/domene/compare/v1.3.1...v1.4.0
 [1.3.1]: https://github.com/reactst/domene/compare/v1.3.0...v1.3.1

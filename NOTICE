@@ -8,5 +8,10 @@ following, and all rights to them are reserved:
   src/page.js);
 - the terms of use in src/legal.js.
 
+The VT323 typeface in src/font.js, and the dot matrix typeface made from it in
+src/matrix-font.js, are Copyright 2011, The VT323 Project Authors
+(peter.hull@oikoi.com), under the SIL Open Font License 1.1
+(https://openfontlicense.org).
+
 If you run your own copy, replace them with your own and put your details in
 src/operator.js (see "Running your own copy" in README.md).

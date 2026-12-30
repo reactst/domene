@@ -1,5 +1,11 @@
-// The web page for the tool (Gintech style). Served by both the Worker and the local server.
+// The web page for the tool. Its retro terminal look is in theme.js, on top of the layout here. Served by both the Worker and the local server.
 import { footerHtml, FOOTER_CSS, OPERATOR } from "./legal.js";
+import { FONT_PRELOAD, THEME_CSS, TOOL_CSS } from "./theme.js";
+
+// Paper for the printed report: green bars of three lines. Drawn as shapes, not CSS gradients, so it stays sharp and
+// small in the PDF. The bars are translucent because they are painted over the page's footer. Tall enough for A4 and Letter.
+const PAPER = '<div class="paper" aria-hidden="true"><svg width="100%" height="1152"><g fill="#1f8a3d" fill-opacity=".125">' +
+  Array.from({ length: 12 }, (_, i) => '<rect width="100%" height="48" y="' + (48 + 96 * i) + '"/>').join("") + "</g></svg></div>";
 
 export const PAGE = `<!DOCTYPE html>
 <html lang="hr">
@@ -18,6 +24,7 @@ export const PAGE = `<!DOCTYPE html>
 <meta property="og:description" content="Besplatan alat otvorenog koda: vlasnik, hosting, e-mail, SSL i sigurnost domene.">
 <meta property="og:url" content="__ORIGIN__/?lang=hr">
 <meta name="twitter:card" content="summary">
+${FONT_PRELOAD}
 <style>
   :root{--g:#5cc895;--c:#f2735f;--y:#e8c25a;--bg:#070807;--card:#0f1311;--line:#232925;--mute:#9aa29d}
   *{box-sizing:border-box}
@@ -157,7 +164,6 @@ export const PAGE = `<!DOCTYPE html>
   #gen ul{margin:12px 0 0;padding-left:20px;font-size:15px}#gen li{margin:4px 0}
   #gen .warn{margin:12px 0 0;padding:10px 12px;border-radius:8px;background:#4a3a12;color:#ffe08a;font-size:15px}
   #gen .bad{color:var(--c);margin:8px 0 0;font-size:15px}
-  .po{display:none}
   @media(max-width:600px){
     #gen dl{grid-template-columns:1fr;gap:2px}#gen dd{margin-bottom:10px}#gen dd:last-child{margin-bottom:0}
     .acts{flex:1 0 100%}
@@ -198,33 +204,91 @@ export const PAGE = `<!DOCTYPE html>
     table.subs td.sn{width:auto;font-size:14px;letter-spacing:0}
     .note{font-size:12px}
   }
-  /* "Save as PDF": the browser's print window, on white, with every section open (see printReady) and no controls. */
+  /* "Save as PDF": the browser's print window. The report looks like a dot matrix printout on green bar
+     paper: one typeface, one 16px line grid that matches the bars (three lines each), rules made of characters,
+     and red only for what is critical. Every section is open (see printReady), without controls.
+     In Chrome and Edge (html.paged) the page has no margins of its own, so the browser leaves out its date and
+     address lines; the paper is drawn on every page, the footer and page numbers are margin boxes, and .ph/.pf
+     keep their space free. Other browsers print the same text on plain paper and repeat .pf on every page. */
+  @font-face{font-family:Matrix;src:url(/font/matrix.woff2) format("woff2")}
+  @font-face{font-family:Matrix;font-weight:700;src:url(/font/matrix-bold.woff2) format("woff2")}
+  .pt,.pm,.ph,.pf,.paper{display:none}
+  @page{margin:14mm 16mm}
+  @page report{margin:0;
+    @bottom-left{content:"report by gintech.hr";font:13px/16px Matrix,monospace;color:#33343c;margin:-40px 0 0 64px;width:80mm;height:16px;text-align:left}
+    @bottom-right{content:counter(page) "/" counter(pages);font:13px/16px Matrix,monospace;color:#33343c;margin:-40px 64px 0 0;width:40mm;height:16px;text-align:right}}
   @media print{
-    :root{--g:#0a6b3d;--c:#a92314;--y:#7a5600;--bg:#fff;--card:#fff;--line:#c9cfcb;--mute:#4d5651}
-    @page{margin:14mm}
-    body{background:none;min-height:0;color:#111;font-size:12px}
+    :root{--ink:#1b1c24;--red:#b3261e;--g:var(--ink);--c:var(--ink);--y:var(--ink);--mute:#4b4d57;--bg:#fff;--card:#fff;--line:transparent}
+    body{background:none;min-height:0;color:var(--ink);font:15px/16px Matrix,ui-monospace,Consolas,monospace}
     main{max-width:none;padding:0!important}
-    form,button,.lang,.q,.go,.lead,.learn,.hint,.note,#ts,#tip,#gen,.json,.dot,.wait,.sec>summary::after,footer nav{display:none!important}
+    form,button,.lang,.q,.go,.lead,.learn,.hint,.note,#ts,#tip,#gen,.json,.dot,.wait,.sec>summary::after,footer nav,.top,body.has h1,body.has footer,.fix{display:none!important}
     footer{max-width:none;padding:10px 0 0}
-    .logo{display:inline-block;padding:8px 12px;border-radius:8px;background:#0b0e0c;print-color-adjust:exact;-webkit-print-color-adjust:exact}.logo img{height:26px}
-    .po{display:block;color:var(--mute);margin:6px 0 0}
-    body.has h1{color:#111;font-size:17px;margin:14px 0 8px}
-    h2{font-size:16px;margin:20px 0 8px;break-after:avoid}
-    .head,.f,.ask .card,tr,.chip{break-inside:avoid}
-    .head{flex-wrap:nowrap;padding:14px;margin-top:10px}.badge{width:76px;height:76px;color:#111!important}.badge b{font-size:36px}
-    .ask{grid-template-columns:repeat(3,1fr)}
-    .ask a.v,.sec>summary,.sec .sum,table.subs td.sn,.chip,td:first-child,th,pre{color:#111}
-    .chip,.chip.on,.chip.off{background:none;border-color:#9aa39e;color:#111}.chip.bad{border-color:var(--c);color:var(--c)}
-    .lvl{border:1px solid currentColor;background:none!important}
-    .l-kriticno{color:#a92314}.l-upozorenje{color:#7a5600}.l-info{color:#1d4f86}.l-ok{color:#0a6b3d}
-    .sec{border-radius:8px}.sec>summary{padding:8px 12px;break-after:avoid;border-bottom:1px solid var(--line)}.sec>.in{padding:8px 12px}
-    td,th{padding:5px 8px;font-size:12px}.f{padding:7px 10px;margin-bottom:5px}
-    details.more>summary,.fold>summary{color:#111;list-style:none}
-    a,footer a{color:inherit}
-  }
+    a,footer a{color:inherit;text-decoration:none}
+    body.has{display:table;width:100%}body.has main{display:table-row-group}
+    body.has .pf{display:table-footer-group;break-inside:avoid;font-size:13px}.pf span{display:block;padding-top:16px}
+    .paged body.has{page:report}.paged body.has .ph{display:table-header-group;break-inside:avoid}.ph span{display:block;height:48px}
+    .paged .pf span{height:64px;padding:0;visibility:hidden}
+    .paged body.has main>*{margin-left:64px;margin-right:64px}
+    .paged body.has .paper{display:block;position:fixed;top:0;left:0;width:100%;height:1152px;z-index:-1}.paper svg{display:block}
+
+    /* The long character rules are "contain:inline-size": otherwise they widen the page and the browser shrinks it.
+       Everything is one size, except the title (double size) and the grade. */
+    body.has :is(h2,h3,.say,.v,.k,.s,.sub,.sm,.disc,.sum,.area,.lvl,td,th,summary,pre,.mono,.chip,.more,.pm){font:inherit;letter-spacing:0}
+    body.has :is(h2,h3,.say,.ask .v,.fold>summary,.area,.lvl){font-weight:700}
+    body.has .pt{display:block;margin-top:0;margin-bottom:0;font-size:30px;line-height:32px;font-weight:700;overflow-wrap:anywhere}
+    body.has .pm{display:block;margin-top:0;margin-bottom:0}
+    .head::before,.ask::before,.ask::after,.sec::before,h2::after{display:block;contain:inline-size;height:16px;overflow:hidden;white-space:nowrap;font-weight:400;content:"${"-".repeat(140)}"}
+    .head::before,h2::after{content:"${"=".repeat(140)}"}
+    h2{display:block;margin:32px 0 0;break-after:avoid;break-inside:avoid}.bar{display:block;margin:32px 0 0;break-after:avoid}.bar h2{margin:0}
+
+    .head{display:grid;grid-template-columns:auto 1fr;gap:0 24px;margin:0;padding:0;border:0;border-radius:0;background:none;align-items:start;break-inside:avoid}
+    .head::before{grid-column:1/-1}
+    .badge{display:block;width:auto;height:80px;border:0!important;border-radius:0;background:none!important;color:var(--ink)!important;text-align:center}
+    .badge.g-F,.badge.g-D{color:var(--red)!important}
+    .badge b{display:block;font:400 92px/64px Matrix,monospace}.badge small{display:block;font:inherit;opacity:1}
+    .head .dom{display:none}.head .txt{padding-top:16px}.head .say,.head .sub{margin:0;max-width:none;color:inherit}
+    .ask{grid-template-columns:repeat(3,1fr);gap:0;margin:0;break-inside:avoid}.ask::before,.ask::after{grid-column:1/-1}
+    .ask .card{border:0;border-radius:0;padding:0 16px 0 0;background:none}.ask .v{margin:0}
+    .ask :is(.k,.s){color:inherit}.ask a.v{color:var(--ink)!important}.ask a.v.no{color:var(--red)!important}
+
+    /* Findings: level, area and text in columns, as a printer tabulates them. */
+    .f{gap:0;margin:0;padding:0;border:0;border-radius:0;background:none;break-inside:avoid}
+    .f .lvl{width:132px;min-width:0;text-align:left;white-space:nowrap}
+    .f .body{display:grid;grid-template-columns:90px 1fr}.f .area{color:inherit}
+    .lvl{padding:0;border-radius:0;background:none!important;color:var(--ink)}
+    .l-kriticno{color:var(--red)}
+    .l-kriticno::before{content:"!! "}.l-upozorenje::before{content:"!  "}.l-info::before{content:"i  "}.l-ok::before{content:"   "}.lvl::before{white-space:pre}
+    .fold{margin:16px 0 0}.fold>summary{padding:0}
+    details.more>summary,.fold>summary,.sec>summary{color:var(--ink);list-style:none;break-after:avoid;break-inside:avoid}
+    .fold>summary+.f,.sec>.in>.sm:first-child{break-before:avoid}
+    .disc,p.sm{color:inherit;margin:0}#out>.disc{margin-top:16px}
+
+    /* Detail sections: a rule, the title and its state, then label, dot leader and value. */
+    .sec{margin:16px 0 0;padding:0;border:0;border-radius:0;background:none}.sec::before{break-after:avoid}.bar+.sec{margin-top:0}.bar+.sec::before{display:none}
+    .sec>summary{padding:0;gap:12px}.sec h3{flex:1;width:auto}.sec .sum{display:none}
+    .sec>.in{padding:0}.sec .in>p.sm{break-after:avoid}
+    #s-who,#s-lists,#s-cert,#s-std,#s-host{break-inside:avoid}
+    table,.sec table{table-layout:fixed;border:0;border-radius:0;background:none;overflow:visible}
+    tr{break-inside:avoid}tr:first-child{break-after:avoid}
+    body.has :is(td,th){padding:0;border:0;color:inherit}
+    body.has table:not(.subs) th{width:256px;border-right:7px solid transparent;overflow:hidden;white-space:nowrap}
+    table:not(.subs) th::after{content:" ${".".repeat(60)}"}
+    pre,.mono{color:inherit;word-break:normal}.hd{padding:0}
+    .no,.young{font-weight:700}
+    /* Lists read as text with commas. */
+    .chips{display:inline}.chip{display:inline;padding:0;border:0;background:none;color:inherit!important}
+    .chip:not(:last-child)::after{content:", ";font-weight:400}body.has .chip.bad{font-weight:700;color:var(--red)!important}
+    details.more{margin:0}details.more>summary{display:none}
+    table.subs,table.subs tbody{display:block}table.subs tbody{columns:2;column-gap:24px}
+    table.subs tr{display:flex}table.subs tr::after{content:"${".".repeat(60)}";order:1;contain:inline-size;flex:1 1 0;min-width:12px;margin:0 6px;overflow:hidden;white-space:nowrap}
+    body.has table.subs td{display:block;order:2;flex:none;width:auto;max-width:60%}body.has table.subs td.sn{order:0;flex:0 1 auto;font:inherit;color:inherit}table.subs td.sn a{color:inherit}
+    table.subs td .mono{display:none}
+  }${THEME_CSS}${TOOL_CSS}
 </style>
 </head>
 <body>
+<div class="ph"><span></span></div>
+__PAPER__
 <main>
   <div class="top"><a class="logo" href="/"><img src="data:image/png;base64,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" alt="GINTECH" width="619" height="87"></a><a id="lang" class="lang" href="?lang=en" hreflang="en">English</a></div>
   <h1>Tko stoji iza <span>domene?</span></h1>
@@ -233,6 +297,9 @@ export const PAGE = `<!DOCTYPE html>
   <p class="hint hint-in">Možete zalijepiti i cijelu poveznicu ili e-mail adresu. <button type="button" class="link" id="ex">Isprobajte s wikipedia.org</button></p>
   <div id="ts"></div>
   <p id="st" class="vh" role="status"></p>
+  <p class="pt" id="pt"></p>
+  <p class="pm" id="pm"></p>
+  <details id="scan" hidden><summary><span>Zapisnik provjere</span><span id="sc-s"></span></summary><div class="crt"><div id="sc-n" role="img"></div><ul id="sc-c"></ul><div id="sc-l"></div></div></details>
   <div id="out"></div>
   <div id="tip" role="tooltip" hidden></div>
   <ul class="learn">
@@ -242,6 +309,7 @@ export const PAGE = `<!DOCTYPE html>
   </ul>
   <p class="note">__NOTE__</p>
 </main>
+<div class="pf"><span>report by gintech.hr</span></div>
 __FOOTER__
 <script type="module">
 // The server part (/api/server) and the CORS part (/api/cors, or this browser when BROWSER_CHECKS is on)
@@ -251,6 +319,7 @@ import { assemble, normalizeDomain } from "/m/report.js";
 import { makeDns } from "/m/lib.js";
 import { mailRecords, spfCheck, cachedDns } from "/m/dnsinfo.js";
 import { SERVICES, spfTerms, detectServices, parseSource, buildSpf, buildDmarc } from "/m/mailfix.js";
+import { createScan, decodeHeading } from "/m/scan.js";
 
 // Language: Croatian for visitors from Croatia, Bosnia and Herzegovina, Montenegro and Serbia (or with
 // one of those browser languages), English for everyone else. The server decides and fills this in.
@@ -336,7 +405,7 @@ const EN = {
   "Nema poddomena u CT logovima.": "No subdomains in the CT logs.", "Poddomene nisu provjerene: ": "Subdomains were not checked: ",
   "Spremi kao PDF": "Save as PDF",
   "Izvještaj o domeni ": "Domain report ",
-  "provjera domene": "domain check",
+  "provjera domene": "domain check", "Provjera domene: ": "Domain check for: ",
   "Popravi": "Fix",
   "Popravi SPF": "Fix SPF",
   "Popravi DMARC": "Fix DMARC",
@@ -581,15 +650,12 @@ function render(j, pending = new Set()) {
   const copy = '<div class="acts"><button type="button" class="ghost" data-copy>' + t("Kopiraj poveznicu") + '</button><div><button type="button" class="ghost" data-pdf>' + t("Spremi kao PDF") + '</button>' + qm("Spremi kao PDF") + '</div></div>';
   const empty = '<div class="badge" style="background:#ffffff0d;color:var(--mute);border:1px solid var(--line)"><b>';
   const checked = (counts ? counts + '. ' : '') + (LANG === "en" ? "Checked " : "Provjereno ") + esc(at) + '.';
-  let h = '<div class="head">' + (pending.size
-    ? empty + '…</b></div><div class="txt"><div class="dom">' + esc(j.domain) + '</div><div class="sub">' + t("Provjera je u tijeku. Ocjena slijedi kad stignu svi podaci.") + '</div>' +
-      '<progress max="5" value="' + done + '" aria-label="' + t("Provjereno dijelova: ") + done + '/5"></progress></div>'
-    : !sig.ocjena
+  // While data is on its way, the scan console (scan.js) stands here instead.
+  let h = pending.size ? '' : '<div class="head">' + (!sig.ocjena
     ? empty + '–</b></div><div class="txt"><div class="dom">' + esc(j.domain) + '</div><div class="say">' + t("Nema ocjene: nedostaju podaci (") + esc((sig.nedostaje || []).join(", ")) + ').</div><div class="sub">' + checked + '</div></div>' + copy
-    : '<div class="badge" style="background:' + GRADE[sig.ocjena] + '22;color:' + GRADE[sig.ocjena] + ';border:1px solid ' + GRADE[sig.ocjena] + '"><b>' + sig.ocjena + '</b><small>' + sig.bodovi + '/100</small></div>' +
+    : '<div class="badge g-' + sig.ocjena + '" style="background:' + GRADE[sig.ocjena] + '22;color:' + GRADE[sig.ocjena] + ';border:1px solid ' + GRADE[sig.ocjena] + '"><b>' + sig.ocjena + '</b><small>' + sig.bodovi + '/100</small></div>' +
       '<div class="txt"><div class="dom">' + esc(j.domain) + '</div><div class="say">' + verdict + qm("Ocjena") + '</div><div class="sub">' + checked + ' ' + t("Ocjena govori koliko je domena tehnički zaštićena, a ne je li vlasnik pouzdan.") + '</div></div>' + copy) + '</div>';
 
-  if (!pending.size) h += '<p class="po">' + esc(location.origin + location.pathname + "?domena=" + encodeURIComponent(j.domain)) + '</p>';
 
   // The three questions. "Not known" and "not checked" are answers too; they must not look like a clean result.
   const card = (key, q, wait, v, sub, cls) => '<div class="card"><div class="k">' + t(q) + qm(q) + '</div>' +
@@ -916,8 +982,9 @@ function genAdd(form) {
 const f = document.getElementById("f"), d = document.getElementById("d"), b = document.getElementById("b"), out = document.getElementById("out");
 // Announced by screen readers: that a check started, how it ended, and errors.
 const say = (text) => { document.getElementById("st").textContent = text; };
-const fail = (text) => { say(text); document.body.classList.remove("has"); out.innerHTML = '<div class="err">' + esc(text) + '</div>'; };
-const q = new URLSearchParams(location.search).get("domena"); if (q) { d.value = q; setTimeout(() => f.requestSubmit(), 0); }
+const scan = createScan(LANG === "en");
+const fail = (text) => { say(text); scan.stop(); document.body.classList.remove("has"); out.innerHTML = '<div class="err">' + esc(text) + '</div>'; };
+const q = new URLSearchParams(location.search).get("domena"); if (q) { d.value = q; setTimeout(() => f.requestSubmit(), 0); } else decodeHeading(document.querySelector("h1"));
 let run = 0;
 
 // Language switch: keeps the domain being checked. An explicit ?lang= stays in the address.
@@ -949,10 +1016,15 @@ out.addEventListener("change", (e) => {
 // "Save as PDF" is the browser's own print window: no library, and the text stays selectable. Everything folded
 // is opened for it and closed again afterwards; the title becomes the suggested file name.
 let printed = null;
+// The printout's typeface is used only on paper, so the browser would first ask for it when it is too late.
+const matrixFont = () => Promise.all([document.fonts.load("15px Matrix"), document.fonts.load("700 15px Matrix")]).catch(() => {});
+// Only Chromium draws @page margin boxes (from version 131); others parse them at most.
+if ("CSSMarginRule" in window && navigator.userAgent.includes("Chrome/")) document.documentElement.classList.add("paged");
 function printReady() {
   if (printed || !last) return;
   printed = { title: document.title, closed: [...out.querySelectorAll("details:not([open]):not(.json)")] };
   printed.closed.forEach((x) => { x.open = true; });
+  $("pm").textContent = location.host + location.pathname + "?domena=" + last.domain;
   const day = new Date(last.checked_at), two = (n) => String(n).padStart(2, "0");
   document.title = last.domain + " " + t("provjera domene") + " " + day.getFullYear() + "-" + two(day.getMonth() + 1) + "-" + two(day.getDate());
 }
@@ -981,7 +1053,7 @@ out.addEventListener("click", async (e) => {
     setTimeout(() => { rec.textContent = t("Kopiraj zapis"); }, 2000);
     return;
   }
-  if (e.target.closest("[data-pdf]")) { printReady(); window.print(); return; }
+  if (e.target.closest("[data-pdf]")) { await matrixFont(); printReady(); window.print(); return; }
   if (e.target.closest("[data-gen]")) { openGen(); return; }
   const fix = e.target.closest("[data-fix]");
   if (fix) { opened.add("mail"); $("s-mail").open = true; openGen(fix.dataset.fix); return; }
@@ -1104,7 +1176,7 @@ f.addEventListener("submit", (e) => {
   }
   d.removeAttribute("aria-invalid"); d.value = domain;
   opened.clear(); gen = last = null;
-  document.body.classList.add("has");
+  document.body.classList.add("has"); $("pt").textContent = t("Provjera domene: ") + domain;
   const me = ++run, started = Date.now();
   const parts = {}, pending = new Set(["server", "dns", "cert", "hosting", "subs"]);
   let fallback = false;
@@ -1112,17 +1184,19 @@ f.addEventListener("submit", (e) => {
   langLink();
   d.blur(); // closes the phone keyboard so the results are visible
   b.disabled = true; b.textContent = t("Provjeravam…"); say(t("Provjeravam…"));
+  scan.start(domain);
   const show = () => {
     if (me !== run) return;
     const j = assemble(domain, parts, started, LANG);
     keepTip(() => { out.innerHTML = render(j, j.sazetak.registrirana === false ? new Set() : pending); });
-    if (!pending.size) last = j;
+    if (!pending.size) { last = j; matrixFont(); }
     if (!pending.size || j.sazetak.registrirana === false) {
       b.disabled = false; b.textContent = t("Provjeri");
       say(j.sazetak.registrirana === false ? t("Domena nije registrirana.") : j.sigurnost.ocjena ? t("Provjera je gotova. Ocjena: ") + j.sigurnost.ocjena : t("Provjera je gotova."));
+      scan.finish($("st").textContent);
     }
   };
-  const fill = (key, value) => { if (me !== run) return; parts[key] = value; pending.delete(key); show(); };
+  const fill = (key, value) => { if (me !== run) return; parts[key] = value; pending.delete(key); scan.done(key, value); show(); };
   show();
 
   // /api/start checks Turnstile and counts the check once; its tickets let the page fetch the
@@ -1130,7 +1204,7 @@ f.addEventListener("submit", (e) => {
   const startP = humanToken().then((tok) => getJson("/api/start", domain, { "x-turnstile": tok }));
   // Server: registry/WHOIS, the site itself, live TLS, Wayback, blocklists.
   const serverP = startP.then((s) => getJson("/api/server", domain, { "x-ticket": s.server_ticket }));
-  serverP.then((j) => { if (me !== run) return; const { cors_ticket, ...rest } = j; Object.assign(parts, rest); pending.delete("server"); show(); })
+  serverP.then((j) => { if (me !== run) return; const { cors_ticket, ...rest } = j; Object.assign(parts, rest); pending.delete("server"); scan.done("server", rest); show(); })
     .catch((err) => { if (me !== run) return; run++; pending.clear(); b.disabled = false; b.textContent = t("Provjeri"); fail(err.message); });
 
   // DNS, CT logs, IP owner, Shodan, HackerTarget. If DNS over HTTPS is blocked in this browser, the
@@ -1183,6 +1257,7 @@ const STATIC_EN = [
   ['placeholder="npr. primjer.hr"', 'placeholder="e.g. example.com"'],
   ['<button id="b">Provjeri</button>', '<button id="b">Check</button>'],
   ["Možete zalijepiti i cijelu poveznicu ili e-mail adresu.", "You can also paste a whole link or an email address."],
+  ["<span>Zapisnik provjere</span>", "<span>Scan log</span>"],
   ["Isprobajte s wikipedia.org", "Try it with wikipedia.org"],
   ["<b>Tko stoji iza nje</b>Naziv, OIB i kontakti, ako su javno objavljeni.", "<b>Who is behind it</b>Company name, ID and contacts, if they are public."],
   ["<b>Je li na crnoj listi</b>Provjera na listama za phishing, malware i spam.", "<b>Whether it is blocklisted</b>A check against phishing, malware and spam lists."],
@@ -1208,7 +1283,7 @@ export function pageFor(lang, siteKey = "", { browserChecks = false, noncommerci
   let html = PAGE.replace("__TURNSTILE_SITEKEY__", siteKey).replace('"__LANG__"', JSON.stringify(lang))
     .replace('"__BROWSER_CHECKS__"', JSON.stringify(Boolean(browserChecks)))
     .replace('"__NONCOMMERCIAL__"', JSON.stringify(Boolean(noncommercial)))
-    .replace("__NOTE__", note).replace("__FOOTER__", footerHtml(lang)).replace("__FOOTER_CSS__", FOOTER_CSS)
+    .replace("__NOTE__", note).replace("__PAPER__", PAPER).replace("__FOOTER__", footerHtml(lang)).replace("__FOOTER_CSS__", FOOTER_CSS)
     .split("__CONTACT_EMAIL__").join(OPERATOR.email);
   if (lang === "en") for (const [hr, en] of STATIC_EN) {
     if (!html.includes(hr)) throw new Error("page.js: missing text for English: " + hr.slice(0, 40));

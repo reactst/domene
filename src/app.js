@@ -18,6 +18,8 @@
 // are limited in /api and removed for opted-out domains (privacy.js).
 import { lookup, serverPart, corsPart, netPart, normalizeDomain } from "./lookup.js";
 import { pageFor } from "./page.js";
+import { FONT_LATIN, FONT_CROATIAN } from "./font.js";
+import { MATRIX, MATRIX_BOLD } from "./matrix-font.js";
 import { BROWSER_MODULES } from "./modules.js";
 import { termsPage, OPERATOR } from "./legal.js";
 import { VERSION } from "./version.js";
@@ -147,6 +149,10 @@ const icon = () => ({ type: "image/svg+xml", body: ICON });
 const STATIC = {
   "/favicon.svg": icon,
   "/favicon.ico": icon,
+  "/font/vt323.woff2": () => ({ type: "font/woff2", body: FONT_LATIN }),
+  "/font/vt323-hr.woff2": () => ({ type: "font/woff2", body: FONT_CROATIAN }),
+  "/font/matrix.woff2": () => ({ type: "font/woff2", body: MATRIX }),
+  "/font/matrix-bold.woff2": () => ({ type: "font/woff2", body: MATRIX_BOLD }),
   "/robots.txt": (o) => ({ type: "text/plain; charset=utf-8", body: `User-agent: *\nDisallow: /api\n\nSitemap: ${o}/sitemap.xml\n` }),
   "/sitemap.xml": (o) => ({ type: "application/xml; charset=utf-8", body: '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
     + ["/", "/?lang=hr", "/uvjeti", "/terms"].map((p) => `<url><loc>${o}${p}</loc></url>`).join("") + "</urlset>\n" }),
@@ -214,7 +220,7 @@ export function createApp({ env = {}, lookupOpts = {}, limiter, cache, readModul
       const l = forced === "hr" || forced === "en" ? forced : url.pathname === "/terms" ? "en" : "hr";
       return new Response(terms[l].replaceAll("__ORIGIN__", url.origin), { headers: {
         "content-type": "text/html; charset=utf-8", "content-language": l, "cache-control": "public, max-age=3600",
-        "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+        "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
         ...SECURITY_HEADERS } });
     }
     const file = STATIC[url.pathname]?.(url.origin);

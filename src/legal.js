@@ -1,4 +1,5 @@
 // Operator details, the page footer and the terms of use (/uvjeti, /terms) in Croatian and English.
+import { FONT_PRELOAD, THEME_CSS, TERMS_CSS } from "./theme.js";
 import { VERSION } from "./version.js";
 import { OPERATOR } from "./operator.js";
 //
@@ -106,6 +107,7 @@ export function termsPage(lang) {
 <link rel="alternate" hreflang="hr" href="__ORIGIN__/uvjeti">
 <link rel="alternate" hreflang="en" href="__ORIGIN__/terms">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+${FONT_PRELOAD}
 <style>
   :root{--g:#5cc895;--bg:#070807;--card:#0f1311;--line:#232925;--mute:#9aa29d}
   *{box-sizing:border-box}
@@ -122,7 +124,7 @@ export function termsPage(lang) {
   td:first-child{color:var(--mute);width:26%;font-size:14px}
   tr:last-child td{border-bottom:0}
   @media (max-width:640px){table,tbody,tr,td{display:block;width:100%}td{border:0;padding:2px 14px}tr{padding:8px 0;border-bottom:1px solid var(--line)}td:first-child{width:auto;font-size:12px}}
-  ${FOOTER_CSS}
+  ${FOOTER_CSS}${THEME_CSS}${TERMS_CSS}
 </style>
 </head>
 <body>
